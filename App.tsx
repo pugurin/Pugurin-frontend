@@ -537,7 +537,14 @@ export default function App() {
       }));
       return;
     }
-    setRoute((r) => (r?.kind === "notifications" ? r : null));
+    // 알림함에서 시작한 로그인 화면(가입에서 돌아온 경우)에서 로그인해도 알림함으로 간다
+    setRoute((r) =>
+      r?.kind === "notifications"
+        ? r
+        : r?.kind === "login" && r.fromInbox
+          ? { kind: "notifications" }
+          : null,
+    );
     notify(`${next.user.nickname}님, 다시 만나 반가워요`);
   };
   // 웹 소셜 로그인에서 돌아왔으면 로그인을 마친다. 처음 온 사람은 가입 화면으로
