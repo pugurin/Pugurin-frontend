@@ -6,6 +6,7 @@ import {
   smoothPath,
   niceTicks,
   monthTicks,
+  holdLast,
 } from "../src/components/TrendCard";
 vi.mock("react-native-svg", () => ({
   default: ({ accessibilityLabel, ...p }: any) => (
@@ -18,6 +19,9 @@ vi.mock("react-native-svg", () => ({
   Defs: (p: any) => <defs {...p} />,
   LinearGradient: (p: any) => <linearGradient {...p} />,
   Stop: (p: any) => <stop {...p} />,
+  ClipPath: (p: any) => <clipPath {...p} />,
+  G: ({ clipPath, ...p }: any) => <g {...p} />,
+  Rect: (p: any) => <rect {...p} />,
 }));
 afterEach(cleanup);
 
@@ -33,8 +37,19 @@ it("최근값을 크게, 기간 시작 대비 상승폭과 비율을 보여 준�
   expect(screen.getByText("8,500만원")).toBeTruthy();
   expect(document.body.textContent).toContain("▲ 3,500만원 (+70.0%)");
   expect(document.body.textContent).toContain("3년 전 대비");
-  expect(document.body.textContent).toContain("최고 8,500만");
+  // 최고가 지금 값이면 "현재"로만 쓴다
+  expect(document.body.textContent).toContain("현재 8,500만");
+  expect(document.body.textContent).not.toContain("최고 8,500만");
   expect(document.body.textContent).toContain("최저 5,000만");
+});
+
+it("최고·최저·현재 값이 서로 다르면 셋 다 늘 보인다", () => {
+  const v = [60, 65, 80, 70, 62, 50, 55, 58, 60, 63, 66, 68];
+  render(<TrendCard trend={months(12, (i) => v[i] * 1_000_000)} />);
+  const text = () => document.body.textContent ?? "";
+  expect(text()).toContain("최고 8,000만");
+  expect(text()).toContain("최저 5,000만");
+  expect(text()).toContain("현재 6,800만");
 });
 
 it("기간을 1년으로 바꾸면 1년 전 대비로 다시 계산한다", () => {
@@ -49,7 +64,7 @@ it("내리면 파란 ▼로 표시한다", () => {
   expect(document.body.textContent).toContain("▼ 1,100만원 (-18.3%)");
 });
 
-it("값이 없는 달은 건너뛰고 한 줄로 이어 그린다", () => {
+it("거래 사이 빈 달은 건너뛰고 실제 거래끼리 부드러운 한 줄로 잇는다", () => {
   const { container } = render(
     <TrendCard
       trend={months(6, (i) => (i === 2 || i === 4 ? null : 5e7 + i * 1e6))}
@@ -59,8 +74,32 @@ it("값이 없는 달은 건너뛰고 한 줄로 이어 그린다", () => {
     (p) => p.getAttribute("fill") === "none",
   );
   expect(strokes).toHaveLength(1);
-  // 남은 4달이 모두 한 선에: M + C 3번
+  // 거래 있는 4달만 지나는 곡선: M + C 3번 (빈 달에서 계단처럼 꺾이지 않는다)
   expect(strokes[0].getAttribute("d")!.match(/C/g)).toHaveLength(3);
+});
+
+it("holdLast: 빈 달은 직전 값, 기간 앞이 비면 기간 이전 값을 쓴다", () => {
+  expect(holdLast([1, null, 3, null, null], 0)).toEqual([1, 1, 3, 3, 3]);
+  expect(holdLast([7, null, null, null], 2)).toEqual([7, 7]);
+  expect(holdLast([null, null, 5], 0)).toEqual([null, null, 5]);
+});
+
+it("마지막 거래 뒤 빈 달은 같은 가격으로 가로선을 긋고, 동그라미는 실제 거래 달에만 찍는다", () => {
+  const { container } = render(
+    <TrendCard trend={months(6, (i) => (i === 0 ? 20_410_000 : null))} />,
+  );
+  const stroke = [...container.querySelectorAll("path")].find(
+    (p) => p.getAttribute("fill") === "none",
+  )!;
+  // 6달 모두 같은 높이의 점을 지난다
+  const ys = [...stroke.getAttribute("d")!.matchAll(/([\d.]+),([\d.]+)(?=\s|$)/g)].map((m) => m[2]);
+  expect(new Set(ys).size).toBe(1);
+  expect(document.body.textContent).toContain("현재 2,041만");
+  // 현재 점(바깥 원·안쪽 원)은 첫 달(실제 거래) 자리에 있다
+  const firstX = stroke.getAttribute("d")!.match(/^M([\d.]+)/)![1];
+  const dots = [...container.querySelectorAll("circle")];
+  expect(dots.length).toBeGreaterThan(0);
+  dots.forEach((c) => expect(c.getAttribute("cx")).toBe(firstX));
 });
 
 it("통계가 하나도 없으면 안내 문구", () => {
@@ -103,4 +142,13 @@ it("눈금 계산: 가격은 보기 좋은 간격, 월은 처음과 끝 포함",
   ]);
   expect(monthTicks(36)).toEqual([0, 9, 18, 27, 35]);
   expect(monthTicks(6)).toEqual([0, 2, 4, 5]);
+});
+
+it("세로축은 이 단지 선에 맞춰 좁게 잡는다 (지역 선이 멀리 떨어져도)", () => {
+  const trend = months(12, (i) => 21_000_000 + i * 200_000);
+  const region = months(12, () => 5_000_000);
+  render(<TrendCard trend={trend} comparison={region} />);
+  // 지역 선(500만)에 끌려 내려가지 않는다
+  expect(document.body.textContent).not.toContain("500만");
+  expect(document.body.textContent).toContain("2,000만");
 });

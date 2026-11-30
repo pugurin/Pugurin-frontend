@@ -2,15 +2,18 @@ import React, { useId, useState } from "react";
 import { Pressable, View } from "react-native";
 import Svg, {
   Circle,
+  ClipPath,
   Defs,
+  G,
   Line,
   LinearGradient,
   Path,
+  Rect,
   Stop,
   Text,
 } from "react-native-svg";
 import type { Metrics, Trend } from "../api/types";
-import { C } from "../theme/tokens";
+import { C, LINE } from "../theme/tokens";
 import { T, s } from "./ui";
 import { formatPrice } from "../state/market";
 
@@ -99,6 +102,13 @@ const connected = (
   y: (v: number) => number,
 ) => vs.flatMap((v, i) => (v == null ? [] : [{ x: x(i), y: y(v) }]));
 
+// 빈 값을 직전 값으로 채우고, 뒤쪽 count개만 돌려준다(그래프 기간). 처음 값이 나오기 전 빈칸은 그대로 둔다
+export function holdLast(all: (number | null)[], from: number) {
+  let prev: number | null = null;
+  const out = all.map((v) => (v == null ? prev : (prev = v)));
+  return out.slice(Math.max(0, from));
+}
+
 const month = (m?: string) => m?.replace("-", ".") ?? "";
 
 export function TrendCard({
@@ -132,24 +142,40 @@ export function TrendCard({
   const valid = vals.flatMap((v, i) => (v == null ? [] : [{ v, i }]));
   if (!valid.length)
     return <T color={C.muted}>이 기간에는 표시할 통계가 없어요</T>;
+  // 마지막 거래 뒤 빈 달은 그 가격으로 가로선을 긋는다. 동그라미는 실제 거래 달에만 찍는다.
+  // 기간 앞쪽이 비면 기간 이전 마지막 값을 쓴다
+  const held = holdLast(
+    trend.map((p) => p[metric] ?? null),
+    trend.length - items.length,
+  );
 
   const first = valid[0],
     last = valid.at(-1)!;
+  // 선이 지나는 점: 실제 거래 달 + (기간 앞이 비면) 기간 이전 값에서 출발 + (마지막 거래 뒤가 비면) 같은 값으로 끝까지.
+  // 거래 사이 빈 달은 점을 만들지 않아 실제 거래끼리 부드러운 곡선으로 이어진다
+  const linePts = [
+    ...(first.i > 0 && held[0] != null ? [{ v: held[0], i: 0 }] : []),
+    ...valid,
+    ...(last.i < items.length - 1 ? [{ v: last.v, i: items.length - 1 }] : []),
+  ];
   const shown =
-    active != null && vals[active] != null
-      ? { v: vals[active]!, i: active }
+    active != null && held[active] != null
+      ? { v: held[active]!, i: active }
       : last;
+  // 누른 달이 거래 없는 달이면 머리에 그렇다고 적는다
+  const shownHeld = active != null && vals[active] == null;
   const diff = shown.v - first.v;
   const pct = first.v ? (diff / first.v) * 100 : 0;
   const tone = diff > 0 ? C.rise : diff < 0 ? C.fall : C.muted;
   const lineColor = last.v - first.v < 0 ? C.fall : C.rise;
   const rangeInfo = RANGES.find((r) => r.months === range)!;
 
-  const all = [...vals, ...cmp].filter((v): v is number => v != null);
-  const lo = Math.min(...all),
-    hi = Math.max(...all);
-  const span = hi - lo || Math.max(1, hi * 0.1);
-  const yTicks = niceTicks(Math.max(0, lo - span * 0.3), hi + span * 0.1);
+  // 세로축은 이 단지 선에만 맞춘다. 지역 전체 선까지 넣으면 범위가 넓어져 변화가 납작해진다.
+  // 지역 선이 범위를 벗어나면 그래프 칸 밖은 잘라서 그린다
+  const lo = Math.min(...linePts.map((p) => p.v)),
+    hi = Math.max(...linePts.map((p) => p.v));
+  const span = hi - lo || Math.max(1, hi * 0.05);
+  const yTicks = niceTicks(Math.max(0, lo - span * 0.25), hi + span * 0.25, 3);
   const min = yTicks[0],
     max = yTicks.at(-1)!;
   const plotW = Math.max(1, width - LEFT - RIGHT);
@@ -158,17 +184,27 @@ export function TrendCard({
     TOP + (1 - (v - min) / (max - min || 1)) * (PLOT_BOTTOM - TOP);
   const xTicks = monthTicks(items.length);
 
-  const lineSegs = [connected(vals, x, y)];
+  const lineSegs = [linePts.map((p) => ({ x: x(p.i), y: y(p.v) }))];
   const cmpSegs = [connected(cmp, x, y)].filter((g) => g.length);
   const top = valid.reduce((a, b) => (b.v > a.v ? b : a));
   const bottom = valid.reduce((a, b) => (b.v < a.v ? b : a));
+  // "현재" 라벨은 보통 점 위에 쓴다. 현재가 최저이거나, 최고 라벨이 바로 옆(가로 90 이내)에 있으면 점 아래로 내린다
+  const nowBelow =
+    top.v !== bottom.v &&
+    (last.i === bottom.i ||
+      (top.i !== last.i &&
+        Math.abs(top.i - last.i) * (plotW / Math.max(1, items.length - 1)) <
+          90));
   const anchor = (px: number) =>
     px < LEFT + 40 ? "start" : px > width - 50 ? "end" : "middle";
 
   const pick = (lx: number) => {
     const i = Math.round(((lx - LEFT) / plotW) * (items.length - 1));
     const c = Math.min(items.length - 1, Math.max(0, i));
-    // 값이 없는 달이면 가장 가까운 값 있는 달로
+    // 거래 없는 달도 이어 간 값이 있으면 그 달을 보여 준다
+    // 마지막 거래 뒤나 첫 거래 앞의 빈 달은 이어 간 값을 보여 주고, 거래 사이 빈 달은 가까운 거래 달로 붙는다
+    if (vals[c] != null || ((c > last.i || c < first.i) && held[c] != null))
+      return setActive(c);
     const near = valid.reduce((a, b) =>
       Math.abs(b.i - c) < Math.abs(a.i - c) ? b : a,
     );
@@ -181,10 +217,10 @@ export function TrendCard({
       <View style={{ gap: 2 }}>
         <T size={13} color={C.muted}>
           {active != null
-            ? `${month(items[shown.i].month)} ${label} 중위값`
+            ? `${month(items[shown.i].month)} ${label} 중위값${shownHeld ? " · 거래 없음(직전 거래 가격)" : ""}`
             : `${label} 중위값 · ${month(items[last.i].month)} 기준`}
         </T>
-        <T bold size={30} style={{ letterSpacing: -0.5 }}>
+        <T bold size={40} style={{ letterSpacing: -1.2 }}>
           {formatPrice(shown.v)}원
         </T>
         <View style={[s.row, { gap: 6 }]}>
@@ -346,26 +382,36 @@ export function TrendCard({
               />
             ) : null,
           )}
-          {cmpSegs.map((seg, k) =>
-            seg.length > 1 ? (
-              <Path
-                key={`c${k}`}
-                d={smoothPath(seg)}
-                stroke={C.light}
-                strokeWidth={1.5}
-                strokeDasharray="3 3"
-                fill="none"
-              />
-            ) : (
-              <Circle
-                key={`c${k}`}
-                cx={seg[0].x}
-                cy={seg[0].y}
-                r={1.5}
-                fill={C.light}
-              />
-            ),
-          )}
+          <ClipPath id={`${gid}clip`}>
+            <Rect
+              x={LEFT}
+              y={TOP - 6}
+              width={plotW}
+              height={PLOT_BOTTOM - TOP + 6}
+            />
+          </ClipPath>
+          <G clipPath={`url(#${gid}clip)`}>
+            {cmpSegs.map((seg, k) =>
+              seg.length > 1 ? (
+                <Path
+                  key={`c${k}`}
+                  d={smoothPath(seg)}
+                  stroke={C.light}
+                  strokeWidth={1.5}
+                  strokeDasharray="3 3"
+                  fill="none"
+                />
+              ) : (
+                <Circle
+                  key={`c${k}`}
+                  cx={seg[0].x}
+                  cy={seg[0].y}
+                  r={1.5}
+                  fill={C.light}
+                />
+              ),
+            )}
+          </G>
           {lineSegs.map((seg, k) =>
             seg.length > 1 ? (
               <Path
@@ -387,28 +433,65 @@ export function TrendCard({
               />
             ),
           )}
-          {valid.length > 1 && top.v !== bottom.v && active == null && (
+          {/* 최고·최저·현재 값은 누르지 않아도 늘 보인다. 현재와 같은 점이면 현재만 쓴다 */}
+          {valid.length > 1 && top.v !== bottom.v && (
             <>
-              <Text
-                x={x(top.i)}
-                y={y(top.v) - 8}
-                fontSize={11}
-                fill={C.rise}
-                textAnchor={anchor(x(top.i))}
-              >
-                {`최고 ${formatPrice(top.v)}`}
-              </Text>
-              <Text
-                x={x(bottom.i)}
-                y={y(bottom.v) + 16}
-                fontSize={11}
-                fill={C.fall}
-                textAnchor={anchor(x(bottom.i))}
-              >
-                {`최저 ${formatPrice(bottom.v)}`}
-              </Text>
+              {top.i !== last.i && (
+                <>
+                  <Circle
+                    cx={x(top.i)}
+                    cy={y(top.v)}
+                    r={3.5}
+                    fill={C.bg}
+                    stroke={C.muted}
+                    strokeWidth={1.5}
+                  />
+                  <Text
+                    x={x(top.i)}
+                    y={y(top.v) - 9}
+                    fontSize={11}
+                    fontWeight="700"
+                    fill={C.muted}
+                    textAnchor={anchor(x(top.i))}
+                  >
+                    {`최고 ${formatPrice(top.v)}`}
+                  </Text>
+                </>
+              )}
+              {bottom.i !== last.i && (
+                <>
+                  <Circle
+                    cx={x(bottom.i)}
+                    cy={y(bottom.v)}
+                    r={3.5}
+                    fill={C.bg}
+                    stroke={C.muted}
+                    strokeWidth={1.5}
+                  />
+                  <Text
+                    x={x(bottom.i)}
+                    y={y(bottom.v) + 17}
+                    fontSize={11}
+                    fontWeight="700"
+                    fill={C.muted}
+                    textAnchor={anchor(x(bottom.i))}
+                  >
+                    {`최저 ${formatPrice(bottom.v)}`}
+                  </Text>
+                </>
+              )}
             </>
           )}
+          <Text
+            x={x(last.i)}
+            y={nowBelow ? y(last.v) + 19 : y(last.v) - 11}
+            fontSize={11}
+            fontWeight="800"
+            fill={lineColor}
+            textAnchor={anchor(x(last.i))}
+          >
+            {`현재 ${formatPrice(last.v)}`}
+          </Text>
           {active != null ? (
             <>
               <Line
@@ -419,14 +502,17 @@ export function TrendCard({
                 stroke={C.muted}
                 strokeWidth={1}
               />
-              <Circle
-                cx={x(shown.i)}
-                cy={y(shown.v)}
-                r={5}
-                fill={C.surface}
-                stroke={lineColor}
-                strokeWidth={2.5}
-              />
+              {/* 동그라미는 실제 거래가 있는 달에만. 이어 그린 빈 달은 세로선만 */}
+              {!shownHeld && (
+                <Circle
+                  cx={x(shown.i)}
+                  cy={y(shown.v)}
+                  r={5}
+                  fill={C.surface}
+                  stroke={lineColor}
+                  strokeWidth={2.5}
+                />
+              )}
             </>
           ) : (
             <>
@@ -448,9 +534,10 @@ export function TrendCard({
         accessibilityRole="tablist"
         style={{
           flexDirection: "row",
-          backgroundColor: C.bg2,
-          borderRadius: 10,
-          padding: 3,
+          backgroundColor: C.surface,
+          borderRadius: 12,
+          padding: 2,
+          ...LINE,
         }}
       >
         {ranges.map((r) => {
@@ -470,11 +557,10 @@ export function TrendCard({
                 alignItems: "center",
                 paddingVertical: 7,
                 borderRadius: 8,
-                backgroundColor: on ? C.surface : "transparent",
-                boxShadow: on ? "0 1px 3px rgba(0,0,0,0.08)" : undefined,
+                backgroundColor: on ? C.ink : "transparent",
               }}
             >
-              <T size={14} bold={on} color={on ? C.ink : C.muted}>
+              <T size={14} bold={on} color={on ? C.bg : C.muted}>
                 {r.label}
               </T>
             </Pressable>

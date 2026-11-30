@@ -237,7 +237,7 @@ describe("짝 맞추기 화면", () => {
       getComputedStyle(screen.getByTestId(`추가 진행 ${i + 1}`)).backgroundColor;
     for (let i = 0; i < at; i++) expect(bar(i)).toBe("rgb(63, 154, 58)");
     expect(bar(at)).toBe("rgb(176, 42, 34)");
-    for (let i = at + 1; i < 4; i++) expect(bar(i)).toBe("rgb(242, 242, 238)");
+    for (let i = at + 1; i < 4; i++) expect(bar(i)).toBe("rgb(244, 234, 208)");
     expect(screen.getByText(/맹지\(도로접면\) = 도로에 닿지 않은 땅/)).toBeTruthy();
     await waitFor(async () =>
       expect(
