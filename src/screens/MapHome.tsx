@@ -79,6 +79,8 @@ import { containsPoint, geometryBBox } from "../map/geometry";
 import { sheetStops } from "../components/sheetMotion";
 import type { Geometry } from "geojson";
 import { HospitalAreaContent } from "./HospitalAreaContent";
+import { LeisureExploreContent } from "./LeisureExploreContent";
+import { tooWide } from "../state/leisureExplore";
 import { AdSlot } from "../components/AdSlot";
 import {
   RedevelopmentContent,
@@ -262,6 +264,8 @@ export function MapHome({
     | { kind: "redev"; redev: Redevelopment; meta?: Meta; at?: LatLng }
     | { kind: "redevZone"; zone: RedevelopmentZone; meta?: Meta; at?: LatLng }
     | { kind: "region"; marker: RegionMarker }
+    // 볼거리 탐색. bbox: 찾은 범위(연 순간의 지도 화면)
+    | { kind: "leisure"; bbox: BBox }
     | {
         kind: "land";
         lat: number;
@@ -1130,6 +1134,15 @@ export function MapHome({
           (l) => l !== "other" || schoolList.some((x) => x.level === "other"),
         )
       : null;
+  // 볼거리 탐색: 지금 지도 화면 안을 찾는다. 너무 넓으면 확대하라고 알린다
+  const exploreLeisure = () => {
+    if (tooWide(camera.bbox)) {
+      notify("지도를 조금 더 확대하면 이 지역 볼거리를 찾아 드려요");
+      return;
+    }
+    setSelected({ kind: "leisure", bbox: camera.bbox });
+    setStage("half");
+  };
   const detailSheet = selected ? (
     <Sheet
       key={
@@ -1147,6 +1160,8 @@ export function MapHome({
                 ? `redevzone:${selected.zone.zone_id}`
                 : selected.kind === "land"
                 ? `land:${selected.lat},${selected.lng}`
+                : selected.kind === "leisure"
+                ? `leisure:${selected.bbox.join(",")}`
                 : `region:${selected.marker.region_code}`
       }
       stage={desktop ? "full" : stage}
@@ -1210,6 +1225,13 @@ export function MapHome({
         />
       ) : selected.kind === "hospitals" ? (
         <HospitalAreaContent area={selected.area} meta={selected.meta} />
+      ) : selected.kind === "leisure" ? (
+        <LeisureExploreContent
+          repo={repo}
+          bbox={selected.bbox}
+          mapBBox={camera.bbox}
+          onSearchHere={exploreLeisure}
+        />
       ) : selected.kind === "redev" ? (
         <RedevelopmentContent
           r={selected.redev}
@@ -1718,6 +1740,15 @@ export function MapHome({
                 label="재개발"
                 active={redevelopments}
                 onPress={() => onRedevelopments?.(!redevelopments)}
+              />
+              <View style={s.rule} />
+              <RailBtn
+                icon="leisure"
+                label="볼거리"
+                active={selected?.kind === "leisure"}
+                onPress={() =>
+                  selected?.kind === "leisure" ? close() : exploreLeisure()
+                }
               />
             </View>
             <View style={float}>
