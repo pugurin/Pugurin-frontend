@@ -8,3 +8,7 @@ export default function Svg({ accessibilityLabel, children, ...p }: any) {
   );
 }
 export const Path = ({ d, fill }: any) => <path d={d} fill={fill} />;
+export const G = ({ transform, children }: any) => <g transform={transform}>{children}</g>;
+export const Rect = ({ x, y, width, height, fill }: any) => (
+  <rect x={x} y={y} width={width} height={height} fill={fill} />
+);
