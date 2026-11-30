@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>단지 비교 시안</title>
+<link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" rel="stylesheet">
+<style>
+  :root{--bg:#FBF4E2;--bg2:#F4EAD0;--sf:#fff;--rule:#E6DCC2;--ink:#2E2F4F;--muted:#5B5C78;--light:#8D8EA6;--mus:#F0A93A;--rise:#B5533C;--fall:#3F6497;--land:#4F7A3A}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Pretendard,system-ui,sans-serif;background:#E9E4D6;color:var(--ink);padding:28px 20px 60px}
+  h1{font-size:22px;margin-bottom:6px}
+  .lead{color:var(--muted);font-size:14px;margin-bottom:24px;line-height:1.6}
+  .row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:360px}
+  .opt{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .opt b{font-size:20px}
+  .opt span{font-size:14px;color:var(--muted)}
+  .phone{width:360px;height:760px;background:var(--bg);border-radius:28px;border:8px solid #22233A;overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .scroll{flex:1;overflow-y:auto}
+  .hd{height:52px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--rule);font-weight:700;font-size:19px;background:var(--bg);flex-shrink:0}
+  .hd .back{font-size:20px}
+  .note{margin-top:12px;font-size:13px;line-height:1.6;color:var(--muted)}
+  .note b{color:var(--ink)}
+  .pick{margin-top:10px;width:100%;height:42px;border-radius:12px;border:1.5px solid var(--ink);background:var(--sf);font:700 15px Pretendard;color:var(--ink);cursor:pointer}
+  .pick.selected{background:var(--ink);color:var(--bg)}
+  /* 공통 조각 */
+  .ord{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--ink);font-size:11px;font-weight:700;flex-shrink:0;background:var(--sf)}
+  .ord.s2{border-radius:4px}
+  .ord.s3{clip-path:polygon(50% 0,100% 100%,0 100%);border:none;background:var(--ink);color:var(--bg);font-size:9px;padding-top:6px;width:22px;height:20px}
+  .legend{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--rule);background:var(--bg);overflow-x:auto}
+  .lg{display:flex;align-items:center;gap:6px;padding:5px 10px 5px 6px;border:1.5px solid var(--ink);border-radius:20px;background:var(--sf);font-size:13px;font-weight:600;white-space:nowrap}
+  .card{background:var(--sf);border:1px solid var(--rule);border-radius:14px;margin:12px;padding:14px}
+  .ct{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+  .ct h3{font-size:16px}
+  .maplink{font-size:12px;color:var(--muted);border:1px solid var(--rule);border-radius:8px;padding:3px 8px}
+  .li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--rule)}
+  .li:first-of-type{border-top:none}
+  .li .t{flex:1;font-size:14px;line-height:1.45}
+  .li .t small{display:block;color:var(--muted);font-size:12px}
+  .li .v{font-weight:700;font-size:14px;white-space:nowrap}
+  .bar{height:8px;background:var(--bg2);border-radius:4px;margin-top:5px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--ink);border-radius:4px}
+  .same{font-size:12px;background:var(--bg2);border-radius:6px;padding:2px 6px;margin-left:4px;font-weight:600}
+  .hl{background:linear-gradient(transparent 60%,#FBE2B0 60%)}
+  .muted{color:var(--light)}
+  .chips{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;border-bottom:1px solid var(--rule);background:var(--bg)}
+  .chip{height:32px;padding:0 12px;border-radius:20px;border:1.5px solid var(--ink);background:var(--sf);font-size:14px;display:flex;align-items:center;white-space:nowrap}
+  .chip.on{background:var(--ink);color:var(--bg);font-weight:700}
+  .map{height:250px;position:relative;background:#EDEAE1;flex-shrink:0;overflow:hidden}
+  .pin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center}
+  .pin .bub{background:var(--bg);border:1.5px solid var(--ink);border-radius:10px;padding:3px 7px;font-size:11px;font-weight:700;display:flex;gap:4px;align-items:center;white-space:nowrap}
+  .pin .tail{width:2px;height:7px;background:var(--ink)}
+  .poi{position:absolute;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:var(--sf);border:1.5px solid var(--muted);font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--muted)}
+  .seg{display:flex;gap:6px;justify-content:center;padding:10px 0 4px}
+  .seg i{width:7px;height:7px;border-radius:50%;background:var(--rule)}
+  .seg i.on{background:var(--ink);width:18px;border-radius:4px}
+  .slide{display:flex;gap:10px;padding:8px 0 0 12px}
+  .big{width:308px;flex-shrink:0;background:var(--sf);border:1.5px solid var(--ink);border-radius:16px;padding:16px}
+  .peek{width:40px;flex-shrink:0;background:var(--sf);border:1.5px solid var(--rule);border-radius:16px 0 0 16px}
+  .sec{padding:10px 0;border-top:1px solid var(--rule)}
+  .sec h4{font-size:12px;color:var(--muted);font-weight:600;margin-bottom:4px}
+  .sec p{font-size:14px;line-height:1.5}
+  .kv{display:flex;justify-content:space-between;font-size:14px;padding:2px 0}
+  .tabbar{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 12px;background:var(--bg);border-top:1px solid var(--rule)}
+</style>
+</head>
+<body>
+<h1>관심 단지 비교 — 화면 구성 시안 3가지</h1>
+<p class="lead">같은 세 단지(①②③)를 세 가지 방식으로 보여 줘요. 숫자·학교·역 이름은 <b>모양을 보기 위한 가짜 값</b>이에요.<br>단지 구분은 디자인 규칙대로 색이 아니라 모양(① 원 · ② 네모 · ③ 세모)으로 해요. 마음에 드는 쪽 아래 버튼을 눌러 주세요(여러 개도 돼요).</p>
+
+<div class="row">
+
+<!-- ================= A ================= -->
+<div class="col">
+  <div class="opt"><b>A</b><span>항목별 카드 — 항목마다 단지를 한 줄씩</span></div>
+  <div class="phone">
+    <div class="hd"><span class="back">←</span>단지 비교</div>
+    <div class="legend">
+      <div class="lg"><span class="ord">1</span>해운대아이파크</div>
+      <div class="lg"><span class="ord s2">2</span>두산위브더제니스</div>
+      <div class="lg"><span class="ord s3">3</span>경동제이드</div>
+    </div>
+    <div class="scroll">
+      <div class="card">
+        <div class="ct"><h3>매매 시세 <small class="muted" style="font-weight:400;font-size:12px">평당 · 최근 3년 중위</small></h3></div>
+        <div class="li"><span class="ord">1</span><div class="t">평당 5,640만<div class="bar"><i style="width:92%"></i></div></div></div>
+        <div class="li"><span class="ord s2">2</span><div class="t">평당 4,980만<div class="bar"><i style="width:80%"></i></div></div></div>
+        <div class="li"><span class="ord s3">3</span><div class="t">평당 3,210만<div class="bar"><i style="width:52%"></i></div></div></div>
+        <svg viewBox="0 0 300 70" width="100%" height="70" style="margin-top:6px">
+          <line x1="0" x2="300" y1="65" y2="65" stroke="#E6DCC2"/>
+          <path d="M5,30 C60,26 100,22 150,18 S240,12 295,8" stroke="#2E2F4F" stroke-width="2" fill="none"/>
+          <path d="M5,40 C60,38 100,33 150,30 S240,26 295,22" stroke="#2E2F4F" stroke-width="2" stroke-dasharray="6 4" fill="none"/>
+          <path d="M5,58 C60,57 100,55 150,54 S240,50 295,48" stroke="#2E2F4F" stroke-width="2" stroke-dasharray="2 3" fill="none"/>
+        </svg>
+      </div>
+      <div class="card">
+        <div class="ct"><h3>배정 초등학교</h3><span class="maplink">지도로 보기</span></div>
+        <div class="li"><span class="ord">1</span><div class="t">우동초 <span class="same">②와 같음</span><small>통학구역 안 · 직선 380m</small></div></div>
+        <div class="li"><span class="ord s2">2</span><div class="t">우동초 <span class="same">①과 같음</span><small>통학구역 안 · 직선 520m</small></div></div>
+        <div class="li"><span class="ord s3">3</span><div class="t">해강초<small>통학구역 안 · 직선 290m</small></div></div>
+      </div>
+      <div class="card">
+        <div class="ct"><h3>대중교통</h3><span class="maplink">지도로 보기</span></div>
+        <div class="li"><span class="ord">1</span><div class="t">동백역 <small>부산 2호선 · 직선 420m</small></div><span class="v">버스 3곳</span></div>
+        <div class="li"><span class="ord s2">2</span><div class="t">동백역 <small>부산 2호선 · 직선 610m</small></div><span class="v">버스 2곳</span></div>
+        <div class="li"><span class="ord s3">3</span><div class="t">시립미술관역 <small>부산 2호선 · 직선 880m</small></div><span class="v">버스 4곳</span></div>
+      </div>
+      <div class="card">
+        <div class="ct"><h3>인근 병원</h3><span class="maplink">지도로 보기</span></div>
+        <div class="li"><span class="ord">1</span><div class="t">해운대백병원 (종합) <small>직선 1.8km · 의원 24곳(1km 안)</small></div></div>
+        <div class="li"><span class="ord s2">2</span><div class="t">해운대백병원 (종합) <small>직선 2.0km · 의원 19곳</small></div></div>
+        <div class="li"><span class="ord s3">3</span><div class="t">해운대부민병원 (종합) <small>직선 1.1km · 의원 31곳</small></div></div>
+      </div>
+      <div class="card">
+        <div class="ct"><h3>인근 볼거리</h3><span class="maplink">지도로 보기</span></div>
+        <div class="li"><span class="ord">1</span><div class="t">동백섬 · 해운대해수욕장<small>공원 2곳 · 대형마트 1곳</small></div></div>
+        <div class="li"><span class="ord s2">2</span><div class="t">동백섬 · 더베이101<small>공원 2곳 · 대형마트 1곳</small></div></div>
+        <div class="li"><span class="ord s3">3</span><div class="t">APEC나루공원 · 영화의전당<small>공원 3곳 · 대형마트 2곳</small></div></div>
+      </div>
+    </div>
+  </div>
+  <p class="note"><b>좋은 점</b> 항목이 늘어도 카드만 더 쌓으면 돼요. 긴 이름도 한 줄에 들어가요.<br><b>아쉬운 점</b> 한 단지의 전체 모습을 보려면 스크롤을 오르내려야 해요.</p>
+  <button class="pick" data-choice="a" onclick="toggleSelect(this)">A 마음에 들어요</button>
+</div>
+
+<!-- ================= B ================= -->
+<div class="col">
+  <div class="opt"><b>B</b><span>지도 + 탭 — 주변을 지도에서 비교</span></div>
+  <div class="phone">
+    <div class="hd"><span class="back">←</span>단지 비교</div>
+    <div class="map">
+      <svg width="100%" height="100%" viewBox="0 0 344 250" preserveAspectRatio="none" style="position:absolute;inset:0">
+        <rect width="344" height="250" fill="#EDEAE1"/>
+        <path d="M0,205 C80,190 140,215 220,200 S320,185 344,190 L344,250 L0,250Z" fill="#CFE0EA"/>
+        <path d="M20,0 L60,250 M0,70 L344,110 M170,0 L190,250 M0,150 L344,140 M280,0 L250,250" stroke="#fff" stroke-width="7"/>
+        <path d="M0,70 L344,110" stroke="#F6E7B8" stroke-width="5"/>
+        <ellipse cx="300" cy="185" rx="34" ry="20" fill="#D5E4C8"/>
+      </svg>
+      <div class="pin" style="left:120px;top:105px"><div class="bub"><span class="ord" style="width:16px;height:16px;font-size:9px">1</span>아이파크</div><div class="tail"></div></div>
+      <div class="pin" style="left:225px;top:92px"><div class="bub"><span class="ord s2" style="width:16px;height:16px;font-size:9px">2</span>제니스</div><div class="tail"></div></div>
+      <div class="pin" style="left:95px;top:30px"><div class="bub"><span class="ord s3" style="width:16px;height:15px;font-size:8px;padding-top:5px">3</span>경동제이드</div><div class="tail"></div></div>
+      <div class="poi" style="left:165px;top:150px">초</div>
+      <div class="poi" style="left:60px;top:55px">초</div>
+      <div class="poi" style="left:270px;top:130px">중</div>
+      <div style="position:absolute;right:8px;bottom:8px;background:var(--bg);border:1.5px solid var(--ink);border-radius:8px;font-size:11px;padding:3px 7px">통학구역 겹쳐 보기</div>
+    </div>
+    <div class="chips">
+      <span class="chip">시세</span><span class="chip on">학교</span><span class="chip">교통</span><span class="chip">병원</span><span class="chip">볼거리</span>
+    </div>
+    <div class="scroll">
+      <div style="padding:4px 14px">
+        <div class="li"><span class="ord">1</span><div class="t"><b>우동초</b> 배정 · 직선 380m<small>중학교 2곳 · 고등학교 1곳 (반경 1km)</small></div></div>
+        <div class="li"><span class="ord s2">2</span><div class="t"><b>우동초</b> 배정 · 직선 520m<small>중학교 2곳 · 고등학교 2곳</small></div></div>
+        <div class="li"><span class="ord s3">3</span><div class="t"><b>해강초</b> 배정 · 직선 290m<small>중학교 1곳 · 고등학교 1곳</small></div></div>
+      </div>
+      <p style="font-size:12px;color:var(--light);padding:10px 14px">탭을 바꾸면 지도 위 시설과 아래 목록이 같이 바뀌어요</p>
+    </div>
+  </div>
+  <p class="note"><b>좋은 점</b> "어느 단지가 학교·역에 더 가까운지"가 지도에서 바로 보여요.<br><b>아쉬운 점</b> 지도를 다시 불러와 무거워요. 한 번에 한 항목만 보여요.</p>
+  <button class="pick" data-choice="b" onclick="toggleSelect(this)">B 마음에 들어요</button>
+</div>
+
+<!-- ================= C ================= -->
+<div class="col">
+  <div class="opt"><b>C</b><span>단지별 카드 넘기기 — 한 단지씩 깊게</span></div>
+  <div class="phone">
+    <div class="hd"><span class="back">←</span>단지 비교</div>
+    <div class="seg"><i class="on"></i><i></i><i></i></div>
+    <div class="scroll">
+      <div class="slide">
+        <div class="big">
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:4px"><span class="ord">1</span><b style="font-size:19px">해운대아이파크</b></div>
+          <p style="font-size:13px;color:var(--muted);margin-bottom:10px">아파트 · 해운대구 우동 · 2011년 · 1,631세대</p>
+          <div style="font-size:24px;font-weight:800">평당 5,640만</div>
+          <p style="font-size:12px;color:var(--muted);margin-bottom:6px">최근 3년 중위값 · <span style="color:var(--rise)">②보다 13% 높음</span></p>
+          <svg viewBox="0 0 280 50" width="100%" height="50"><path d="M5,38 C60,34 100,28 150,24 S230,14 275,10" stroke="#2E2F4F" stroke-width="2.5" fill="none"/></svg>
+          <div class="sec"><h4>배정 초등학교</h4><p>우동초 · 직선 380m</p></div>
+          <div class="sec"><h4>대중교통</h4><p>동백역(2호선) 420m · 버스정류장 3곳</p></div>
+          <div class="sec"><h4>인근 병원</h4><p>해운대백병원 1.8km · 의원 24곳</p></div>
+          <div class="sec"><h4>인근 볼거리</h4><p>동백섬 · 해운대해수욕장 · 마트 1곳</p></div>
+        </div>
+        <div class="peek"></div>
+      </div>
+      <p style="text-align:center;font-size:12px;color:var(--light);padding:10px">← 옆으로 넘겨 ② ③ 보기 →</p>
+    </div>
+    <div class="tabbar">
+      <span class="chip on" style="flex:1;justify-content:center">① 아이파크</span>
+      <span class="chip" style="flex:1;justify-content:center">② 제니스</span>
+      <span class="chip" style="flex:1;justify-content:center">③ 경동</span>
+    </div>
+  </div>
+  <p class="note"><b>좋은 점</b> 한 단지의 모든 정보가 한 화면에 들어와요. 단지 시트와 모양이 비슷해 익숙해요.<br><b>아쉬운 점</b> 넘겨 가며 기억해야 해서 나란히 비교하기는 약해요.</p>
+  <button class="pick" data-choice="c" onclick="toggleSelect(this)">C 마음에 들어요</button>
+</div>
+
+</div>
+</body>
+</html>

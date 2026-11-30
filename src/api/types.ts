@@ -21,9 +21,7 @@ export type Filters = {
   land_area_pyeong_max?: number;
 };
 export type UnavailableReason =
-  | "no_parcel"
-  | "out_of_service_area"
-  | "source_unavailable";
+  "no_parcel" | "out_of_service_area" | "source_unavailable";
 export type Meta = {
   data_as_of?: string;
   // 토지 조회(/parcels/*)에서 정보를 줄 수 없는 이유
@@ -269,7 +267,6 @@ export type SchoolZone = {
   geometry: import("geojson").Polygon | import("geojson").MultiPolygon;
 };
 // 단지 주변 학교 요약(`/complexes/{id}/nearby`). 학교급별 반경 안 가까운 순 최대 3곳이다
-// 병원 요약도 같이 오지만 화면에서 쓰지 않아 타입에 넣지 않는다
 export type NearbySchools = {
   radius_m: number;
   // 학구도(통학구역) 기준 배정 초등학교. 서버가 학구도를 아직 싣지 않았으면 키가 없고,
@@ -279,7 +276,63 @@ export type NearbySchools = {
   middle: School[];
   high: School[];
 };
-export type Nearby = { schools: NearbySchools };
+// 단지 주변 병원 요약(`/complexes/{id}/nearby`의 hospitals). counts는 반경 안 종별 개수
+export type NearbyHospitals = {
+  radius_m: number;
+  total: number;
+  counts: Partial<Record<HospitalTier, number>>;
+  // 가장 가까운 종합병원. 반경과 상관없이 찾는다. 없으면 null
+  nearest_general: Hospital | null;
+  nearest: Hospital[];
+};
+// 단지 주변 학원 요약(`/complexes/{id}/nearby`의 academies)
+export type AcademyKind =
+  "tutoring" | "arts" | "language" | "reading_room" | "other";
+export type NearbyAcademies = {
+  radius_m: number;
+  total: number;
+  counts: Partial<Record<AcademyKind, number>>;
+};
+export type Nearby = {
+  schools: NearbySchools;
+  // 옛 서버는 학교만 준다
+  hospitals?: NearbyHospitals;
+  academies?: NearbyAcademies;
+};
+// 단지에서 가까운 지하철역·버스정류장(`/complexes/{id}/stations`, 백엔드에 요청함 · 아직 없음).
+// 배열이 비면 반경 안에 없음, null이면 그쪽 외부 API 실패
+export type NearbyStation = {
+  id: string;
+  name: string;
+  line: string | null;
+  lat: number;
+  lng: number;
+  distance_m: number;
+};
+export type NearbyBusStop = {
+  id: string;
+  name: string;
+  ars_id: string | null;
+  lat: number;
+  lng: number;
+  distance_m: number;
+};
+export type Stations = {
+  subway: { radius_m: number; stations: NearbyStation[] } | null;
+  bus: { radius_m: number; stops: NearbyBusStop[] } | null;
+};
+// 단지 주변 놀거리 개수(앱이 정한 가안 · 백엔드 API 없음)
+export type LeisureKind =
+  | "pc_room"
+  | "karaoke"
+  | "board_game"
+  | "escape_room"
+  | "billiards"
+  | "bowling";
+export type Leisure = {
+  radius_m: number;
+  counts: Record<LeisureKind, number>;
+};
 // 정비사업 유형. 백엔드 RedevelopmentOut.kind와 같다
 export type RedevelopmentKind =
   | "redevelopment"

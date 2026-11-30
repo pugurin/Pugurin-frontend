@@ -26,7 +26,12 @@ import type {
   Filters,
   Hospital,
   MarkerData,
+  Leisure,
+  LeisureKind,
   Nearby,
+  NearbyAcademies,
+  NearbyHospitals,
+  Stations,
   Parcel,
   School,
   SchoolZone,
@@ -207,7 +212,9 @@ export class Repository {
     try {
       const found = await Promise.race([schools, late]);
       // 새 백엔드는 학교도 통합 검색에 담아 준다. 같은 학교는 한 번만 둔다
-      const seen = new Set(base.data.flatMap((x) => (x.school ? [x.school.id] : [])));
+      const seen = new Set(
+        base.data.flatMap((x) => (x.school ? [x.school.id] : [])),
+      );
       const extra = found.filter((x) => {
         const id = x.school?.id;
         if (!id || seen.has(id)) return false;
@@ -246,7 +253,10 @@ export class Repository {
     const key = q.replace(/\s+/g, "");
     return (await this.schoolDirectory)
       .filter(
-        (x) => x.lat != null && x.lng != null && x.name.replace(/\s+/g, "").includes(key),
+        (x) =>
+          x.lat != null &&
+          x.lng != null &&
+          x.name.replace(/\s+/g, "").includes(key),
       )
       .slice(0, SCHOOL_SEARCH_LIMIT)
       .map((x) => ({
@@ -524,6 +534,34 @@ export class Repository {
       signal,
     );
   }
+  // 단지에서 가까운 지하철역·버스정류장. 서버 API가 아직 없어 실제 모드는 null(준비 중)이다.
+  // 백엔드가 /complexes/{id}/stations를 올리면 STATIONS_API를 true로 바꾼다
+  stations(
+    complexId: string,
+    signal?: AbortSignal,
+  ): Promise<Envelope<Stations> | null> {
+    if (this.mode === "sample") {
+      const c = COMPLEXES.find((x) => x.id === complexId);
+      return Promise.resolve(
+        c
+          ? { data: sampleStations(c.id, c.lat, c.lng), meta: SCHOOL_META }
+          : null,
+      );
+    }
+    if (!STATIONS_API) return Promise.resolve(null);
+    return this.client.get<Stations>(
+      `/complexes/${encodeURIComponent(complexId)}/stations`,
+      signal,
+    );
+  }
+  // 단지 주변 놀거리 개수. 데이터 출처가 정해지지 않아 실제 모드는 null(준비 중)이다
+  leisure(complexId: string): Promise<Envelope<Leisure> | null> {
+    if (this.mode !== "sample") return Promise.resolve(null);
+    return Promise.resolve({
+      data: sampleLeisure(complexId),
+      meta: SCHOOL_META,
+    });
+  }
   // 단지 주변 학교. 샘플 모드는 서버처럼 직선거리 3km 안에서 학교급별 가까운 3곳을 고른다
   nearby(complexId: string, signal?: AbortSignal): Promise<Envelope<Nearby>> {
     if (this.mode === "sample") {
@@ -553,6 +591,8 @@ export class Repository {
             middle: pick("middle"),
             high: pick("high"),
           },
+          hospitals: c ? sampleHospitals(c.lat, c.lng) : undefined,
+          academies: c ? sampleAcademies(c.id) : undefined,
         },
         meta: SCHOOL_META,
       });
@@ -589,7 +629,9 @@ export class Repository {
       }
       if (!known)
         throw new ApiError(
-          kind === "complex" ? "단지를 찾을 수 없어요" : "경매 물건을 찾을 수 없어요",
+          kind === "complex"
+            ? "단지를 찾을 수 없어요"
+            : "경매 물건을 찾을 수 없어요",
           "RESOURCE_NOT_FOUND",
         );
       if (!store.has(id) && store.size >= INTEREST_LIMIT)
@@ -604,9 +646,7 @@ export class Repository {
     await this.client.send(on ? "PUT" : "DELETE", path);
   }
   // 관심 단지 목록 화면. complex는 단지 상세와 같은 모양이다
-  complexInterests(
-    signal?: AbortSignal,
-  ): Promise<Envelope<ComplexInterest[]>> {
+  complexInterests(signal?: AbortSignal): Promise<Envelope<ComplexInterest[]>> {
     // 미리보기: 담은 id를 공개 단지 API로 채운다. 최근 매매는 비워 둔다
     if (this.interestMode === "sample" && this.mode !== "sample")
       return this.localInterests(sampleInterests.complex, (id, added_at) =>
@@ -623,7 +663,9 @@ export class Repository {
           const latest_sale =
             TRANSACTIONS.filter(
               (t) =>
-                t.complex_id === id && t.deal_type === "sale" && !t.is_cancelled,
+                t.complex_id === id &&
+                t.deal_type === "sale" &&
+                !t.is_cancelled,
             ).sort((a, b) =>
               b.contract_date.localeCompare(a.contract_date),
             )[0] ?? null;
@@ -638,9 +680,7 @@ export class Repository {
     );
   }
   // 관심 경매 목록 화면. auction은 /auctions 목록 항목과 같은 모양이고 끝난 물건도 남는다
-  auctionInterests(
-    signal?: AbortSignal,
-  ): Promise<Envelope<AuctionInterest[]>> {
+  auctionInterests(signal?: AbortSignal): Promise<Envelope<AuctionInterest[]>> {
     if (this.interestMode === "sample" && this.mode !== "sample")
       return this.localInterests(sampleInterests.auction, (id, added_at) =>
         this.auction(id, signal).then(({ data, meta }) => ({
@@ -824,4 +864,106 @@ function distanceM(lat1: number, lng1: number, lat2: number, lng2: number) {
       Math.cos(lat2 * r) *
       Math.sin(((lng2 - lng1) * r) / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.sqrt(a));
+}
+
+// 서버에 /complexes/{id}/stations가 생기면 true
+export const STATIONS_API = false;
+
+// 샘플 값이 단지마다 달라지도록 id로 고정된 수를 만든다
+function seeded(id: string, salt: number) {
+  let h = salt;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
+}
+// 샘플 지하철역(해운대·수영 일대)
+const SAMPLE_SUBWAY = [
+  { name: "동백역", lat: 35.161, lng: 129.148 },
+  { name: "해운대역", lat: 35.1631, lng: 129.1586 },
+  { name: "중동역", lat: 35.1666, lng: 129.168 },
+  { name: "장산역", lat: 35.1696, lng: 129.177 },
+  { name: "센텀시티역", lat: 35.1694, lng: 129.1316 },
+  { name: "시립미술관역", lat: 35.1663, lng: 129.1376 },
+  { name: "민락역", lat: 35.1666, lng: 129.1219 },
+];
+function sampleStations(id: string, lat: number, lng: number): Stations {
+  const stations = SAMPLE_SUBWAY.map((s, i) => ({
+    id: `sample:${i}`,
+    name: s.name,
+    line: "부산 2호선",
+    lat: s.lat,
+    lng: s.lng,
+    distance_m: Math.round(distanceM(lat, lng, s.lat, s.lng)),
+  }))
+    .filter((s) => s.distance_m <= 1000)
+    .sort((a, b) => a.distance_m - b.distance_m)
+    .slice(0, 3);
+  const n = seeded(id, 7) % 5;
+  const stops = Array.from({ length: n }, (_, i) => ({
+    id: `sample-bus:${i}`,
+    name: `정류장 ${i + 1}`,
+    ars_id: null,
+    lat,
+    lng,
+    distance_m: 80 + i * 90 + (seeded(id, i) % 60),
+  }));
+  return {
+    subway: { radius_m: 1000, stations },
+    bus: { radius_m: 500, stops },
+  };
+}
+function sampleHospitals(lat: number, lng: number): NearbyHospitals {
+  const withDistance = HOSPITALS.filter((h) => h.lat != null && h.lng != null)
+    .map((h) => ({
+      ...h,
+      distance_m: Math.round(distanceM(lat, lng, h.lat!, h.lng!)),
+    }))
+    .sort((a, b) => a.distance_m - b.distance_m);
+  const near = withDistance.filter((h) => h.distance_m <= 1000);
+  const counts: NearbyHospitals["counts"] = {};
+  near.forEach((h) => (counts[h.tier] = (counts[h.tier] ?? 0) + 1));
+  return {
+    radius_m: 1000,
+    total: near.length,
+    counts,
+    nearest_general: withDistance.find((h) => h.tier === "general") ?? null,
+    nearest: near.slice(0, 3),
+  };
+}
+function sampleAcademies(id: string): NearbyAcademies {
+  const counts = {
+    tutoring: 20 + (seeded(id, 1) % 70),
+    arts: 10 + (seeded(id, 2) % 40),
+    language: 5 + (seeded(id, 3) % 20),
+    reading_room: seeded(id, 4) % 9,
+    other: seeded(id, 5) % 20,
+  };
+  return {
+    radius_m: 1000,
+    total: Object.values(counts).reduce((a, b) => a + b, 0),
+    counts,
+  };
+}
+const LEISURE_KINDS: LeisureKind[] = [
+  "pc_room",
+  "karaoke",
+  "board_game",
+  "escape_room",
+  "billiards",
+  "bowling",
+];
+function sampleLeisure(id: string): Leisure {
+  const max = {
+    pc_room: 7,
+    karaoke: 6,
+    board_game: 3,
+    escape_room: 3,
+    billiards: 5,
+    bowling: 2,
+  };
+  return {
+    radius_m: 1000,
+    counts: Object.fromEntries(
+      LEISURE_KINDS.map((k, i) => [k, seeded(id, 10 + i) % max[k]]),
+    ) as Leisure["counts"],
+  };
 }
