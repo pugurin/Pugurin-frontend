@@ -53,6 +53,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  window.history.replaceState(null, "", "/");
+  window.sessionStorage.clear();
   vi.unstubAllGlobals();
   delete process.env.EXPO_PUBLIC_AUTH_MODE;
 });
@@ -211,5 +213,57 @@ describe("알림함 로그인(App)", () => {
     fireEvent.click(screen.getByRole("button", { name: "돌아가기" }));
     await waitFor(() => expect(screen.queryByText("가입했어요")).toBeNull());
     expect(screen.queryByText("관심 단지 주간 리포트 · 11/16~11/22")).toBeNull();
+  });
+});
+
+// 메일의 리포트 링크(?report=<id>)로 열었을 때
+describe("리포트 링크 열기(App)", () => {
+  const REPORT = "sample-report-2026-11-16";
+  const HEADLINE = "관심 단지 4곳 중 2곳에 새 소식이 있어요";
+  const LIST_TITLE = "관심 단지 주간 리포트 · 11/16~11/22";
+  const sampleUser = {
+    id: "sample-user-kakao",
+    nickname: "부산사람",
+    provider: "kakao",
+    role: "buyer",
+    marketing_push: false,
+    created_at: "2026-11-17T10:00:00+09:00",
+  };
+
+  it("로그인돼 있으면 ?report=의 리포트를 바로 열고 주소창 쿼리를 지운다", async () => {
+    process.env.EXPO_PUBLIC_AUTH_MODE = "sample";
+    storage.values.session = { source: "sample", user: sampleUser };
+    window.history.replaceState(null, "", `/?report=${REPORT}`);
+    render(<App />);
+    expect(await screen.findByText(HEADLINE, {}, { timeout: 3000 })).toBeTruthy();
+    expect(window.location.search).toBe("");
+    expect(window.sessionStorage.getItem("pugurin.pendingReport")).toBeNull();
+  });
+
+  it("로그인이 안 돼 있으면 로그인을 먼저 묻고, 로그인하면 그 리포트를 연다", async () => {
+    process.env.EXPO_PUBLIC_AUTH_MODE = "sample";
+    window.history.replaceState(null, "", `/?report=${REPORT}`);
+    render(<App />);
+    fireEvent.click(
+      await screen.findByRole(
+        "button",
+        { name: "카카오로 시작하기" },
+        { timeout: 3000 },
+      ),
+    );
+    expect(window.location.search).toBe("");
+    // 소셜 로그인으로 나갔다 돌아와도 id를 잃지 않게 세션 저장소에 둔다
+    expect(window.sessionStorage.getItem("pugurin.pendingReport")).toBe(REPORT);
+    expect(await screen.findByText(HEADLINE, {}, { timeout: 3000 })).toBeTruthy();
+    expect(window.sessionStorage.getItem("pugurin.pendingReport")).toBeNull();
+  });
+
+  it("없는 리포트면 알림함 목록으로 간다", async () => {
+    process.env.EXPO_PUBLIC_AUTH_MODE = "sample";
+    storage.values.session = { source: "sample", user: sampleUser };
+    window.history.replaceState(null, "", "/?report=missing-report");
+    render(<App />);
+    expect(await screen.findByText(LIST_TITLE, {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText(HEADLINE)).toBeNull();
   });
 });

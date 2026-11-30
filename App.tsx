@@ -83,6 +83,11 @@ import {
   RedirectOAuth,
   webOAuthConfig,
 } from "./src/auth/webOAuth";
+import {
+  clearPendingReport,
+  keepPendingReport,
+  takeReportLink,
+} from "./src/auth/pendingReport";
 import { socialLogin } from "./src/auth/socialLogin";
 import { loadRefreshToken, saveRefreshToken } from "./src/state/secureToken";
 import {
@@ -126,7 +131,8 @@ type Route =
   | { kind: "date" }
   | { kind: "interests"; tab: InterestKind }
   | { kind: "notifications" }
-  | { kind: "notification"; id: string }
+  // fromLink: 메일 링크로 열었다. 없는 리포트면 알림함 목록으로 보낸다
+  | { kind: "notification"; id: string; fromLink?: boolean }
   | { kind: "transactions"; bbox: BBox; region?: string; name?: string }
   // 경매 목록. 단지 묶음 마커에서 열면 그 단지로 거른다
   | { kind: "auctions"; bbox: BBox; complexId?: string; name?: string }
@@ -171,6 +177,13 @@ function makeAuth(
     });
   return null;
 }
+
+// 웹 주소·세션 저장소. 리포트 링크(src/auth/pendingReport)가 쓴다
+const reportEnv = () => ({
+  location: window.location,
+  history: window.history,
+  storage: window.sessionStorage,
+});
 
 export default function App() {
   const [fonts] = useFonts({
@@ -224,6 +237,11 @@ export default function App() {
   );
   // 세션을 바꿀 때마다 올린다. 늦게 끝난 복원이 더 새로운 로그인·로그아웃을 덮지 않게 한다
   const sessionVersion = useRef(0);
+  // 저장한 세션 확인이 끝났다(로그인 여부가 정해졌다). 리포트 링크가 로그인을 물을 때를 가린다
+  const [sessionChecked, setSessionChecked] = useState(false);
+  // 메일의 ?report=로 열려는 리포트 id. 웹에서만 쓴다
+  const [pendingReport, setPendingReport] = useState<string | null>(null);
+  const reportAsked = useRef(false);
   const saveSession = (next: Session | null) => {
     sessionVersion.current += 1;
     setSession(next);
@@ -374,6 +392,7 @@ export default function App() {
       loadStored<StoredSession | null>("session", null),
       loadRefreshToken(),
     ]).then(([saved, refreshToken]) => {
+      if (!saved && !fromCallback && !unmounted) setSessionChecked(true);
       if (!saved || unmounted || !isCurrentSession()) return;
       storedRefresh.current = refreshToken;
       // 소셜 로그인에서 돌아온 참이면 새 로그인이 세션을 정한다. 옛 세션 갱신이 새 토큰·쿠키를 덮지 않게 건너뛴다
@@ -388,15 +407,21 @@ export default function App() {
         saved,
         refreshToken,
         isCurrent: isCurrentSession,
-        onSession: saveSession,
+        onSession: (next) => {
+          saveSession(next);
+          setSessionChecked(true);
+        },
         onClear: () => {
           void store("session", null);
           void saveRefreshToken(null);
+          setSessionChecked(true);
         },
-        onGiveUp: () =>
+        onGiveUp: () => {
+          setSessionChecked(true);
           notify(
             "로그인 상태를 확인하지 못했어요. 연결을 확인하고 다시 열어 주세요",
-          ),
+          );
+        },
       });
     });
     loadStored<"평" | "㎡">("unit", "평").then(setUnit);
@@ -573,6 +598,43 @@ export default function App() {
       alive = false;
     };
   }, []);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    const id = takeReportLink(reportEnv());
+    if (id) setPendingReport(id);
+  }, []);
+  // 리포트 링크: 로그인돼 있으면 그 리포트를 열고, 아니면 알림함 위에 로그인 시트를 띄운다
+  useEffect(() => {
+    if (!pendingReport) return;
+    if (session) {
+      // 가입·로그인 화면이 끝날 때까지 기다린다
+      if (
+        route?.kind === "login" ||
+        route?.kind === "signup" ||
+        route?.kind === "joined"
+      )
+        return;
+      clearPendingReport(reportEnv());
+      setPendingReport(null);
+      setRoute({ kind: "notification", id: pendingReport, fromLink: true });
+      return;
+    }
+    if (!sessionChecked || reportAsked.current) return;
+    reportAsked.current = true;
+    if (!auth) {
+      setPendingReport(null);
+      notify("지금은 로그인을 쓸 수 없어요");
+      return;
+    }
+    // 소셜 로그인으로 나갔다 돌아와도 잃지 않게 둔다
+    keepPendingReport(reportEnv(), pendingReport);
+    setRoute({ kind: "notifications" });
+    setLoginAsk({
+      title: "리포트는 로그인하면 볼 수 있어요",
+      message: "로그인하면 메일로 받은 관심 단지 리포트를 바로 열어 볼 수 있어요.",
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingReport, session, sessionChecked, route]);
   if (initError)
     return (
       <SafeAreaView
@@ -859,6 +921,14 @@ export default function App() {
         onComplex={openComplex}
         onCompare={() => setRoute({ kind: "interests", tab: "complex" })}
         onRead={unread.refresh}
+        onMissing={
+          route.fromLink
+            ? () => {
+                setRoute({ kind: "notifications" });
+                notify("찾을 수 없는 리포트예요");
+              }
+            : undefined
+        }
       />
     );
   if (route?.kind === "auctions")
@@ -1157,7 +1227,14 @@ export default function App() {
                     auth={auth}
                     title={loginAsk.title}
                     message={loginAsk.message}
-                    onClose={() => setLoginAsk(null)}
+                    onClose={() => {
+                      setLoginAsk(null);
+                      // 로그인하지 않고 닫으면 링크로 열려던 리포트는 접는다
+                      if (pendingReport) {
+                        clearPendingReport(reportEnv());
+                        setPendingReport(null);
+                      }
+                    }}
                     onSession={(next) => {
                       setLoginAsk(null);
                       signedIn(next, false);

@@ -27,8 +27,17 @@ describe("개인정보처리방침 페이지", () => {
 
   it("실제로 모으지 않는 정보는 모은다고 적지 않는다", () => {
     expect(html).toContain("이메일");
-    expect(html).toMatch(/이메일[^<]*수집하지 않/);
+    // 이메일은 소셜 로그인으로 받지 않고, 회원이 주간 리포트용으로 직접 넣은 것만 처리한다
+    expect(html).toMatch(/이메일 주소는 소셜 로그인으로 받지 않/);
+    expect(html).toMatch(/직접 입력한 경우에만 처리/);
     expect(html).toMatch(/위치[^<]*서버에 (보내지|저장하지) 않/);
+  });
+
+  it("주간 리포트 이메일의 항목·보유 기간·국외 이전(Gmail)을 적는다", () => {
+    expect(html).toContain("이메일 주소(직접 입력해");
+    expect(html).toMatch(/이메일 수신을 끄거나 회원 탈퇴하면\s*바로 삭제/);
+    expect(html).toMatch(/Google LLC\(Gmail 이메일 발송\)/);
+    expect(html).toContain("2026년 11월 30일부터 시행");
   });
 
   it("소셜 로그인으로 받는 정보를 2절과 5절에서 똑같이 적는다", () => {

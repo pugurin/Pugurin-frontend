@@ -280,6 +280,7 @@ export function ReportScreen({
   onComplex,
   onCompare,
   onRead,
+  onMissing,
 }: {
   repo: Repository;
   id: string;
@@ -290,6 +291,8 @@ export function ReportScreen({
   onCompare: () => void;
   // 읽음 처리가 끝났을 때(배지를 다시 받는다)
   onRead: () => void;
+  // 없는 리포트(404)일 때. 메일 링크로 열었으면 알림함 목록으로 보낸다
+  onMissing?: () => void;
 }) {
   const [report, setReport] = useState<InterestReport>();
   const [loading, setLoading] = useState(true);
@@ -317,6 +320,7 @@ export function ReportScreen({
         if (a.signal.aborted) return;
         setError(e.message);
         setMissing(notFound(e));
+        if (notFound(e)) onMissing?.();
       })
       .finally(() => {
         if (!a.signal.aborted) setLoading(false);

@@ -82,6 +82,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  window.sessionStorage.clear();
+  vi.unstubAllGlobals();
   window.history.replaceState(null, "", "/");
 });
 
@@ -132,5 +134,24 @@ describe("소셜 로그인에서 돌아왔을 때(App)", () => {
     fonts.ready = true;
     render(<App />);
     await waitFor(() => expect(auth.restore).toHaveBeenCalled());
+  });
+
+  it("소셜 로그인 전에 남긴 리포트 id를 돌아온 뒤 꺼내 그 리포트를 연다", async () => {
+    window.sessionStorage.setItem("pugurin.pendingReport", "r-123");
+    const fetchMock = vi.fn(
+      async () => new Response("{}", { status: 404 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    fonts.ready = true;
+    render(<App />);
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(([u]) =>
+          String(u).includes("/notifications/r-123"),
+        ),
+      ).toBe(true),
+    );
+    // 꺼내면 지운다
+    expect(window.sessionStorage.getItem("pugurin.pendingReport")).toBeNull();
   });
 });
