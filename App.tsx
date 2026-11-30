@@ -677,7 +677,10 @@ export default function App() {
     overlay = (
       <LoginScreen
         auth={auth}
-        onBack={() => setRoute(null)}
+        // 알림함에서 시작한 로그인이면 닫을 때 알림함으로 돌아간다
+        onBack={() =>
+          setRoute(route.fromInbox ? { kind: "notifications" } : null)
+        }
         onSession={(next) => signedIn(next, false)}
         onSignup={(signup) =>
           setRoute({ kind: "signup", signup, fromInbox: route.fromInbox })
