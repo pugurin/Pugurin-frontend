@@ -12,12 +12,14 @@ import { Repository } from "../src/api/repository";
 import { COMPLEXES } from "../src/api/fixtures";
 import type {
   ComplexInterest,
+  Leisure,
   Nearby,
   Stations,
   Stats,
 } from "../src/api/types";
 import { InterestsScreen } from "../src/screens/InterestsScreen";
 import {
+  leisureView,
   alignTrends,
   compareCards,
   toggleCompare,
@@ -176,6 +178,63 @@ describe("비교 카드", () => {
     expect(card(cards, "leisure").pending).toMatch(/준비 중/);
   });
 
+  it("볼거리: 45개를 넘은 업종은 +, 못 받은 업종은 ?, 합계는 '이상'", () => {
+    const leisure = (over: Partial<Leisure>): Load<Leisure> => ({
+      state: "ok",
+      data: {
+        radius_m: 1000,
+        counts: {
+          pc_room: 6,
+          karaoke: 45,
+          board_game: 1,
+          escape_room: 1,
+          billiards: 6,
+          bowling: 0,
+        },
+        capped: [],
+        unavailable_reason: null,
+        ...over,
+      },
+    });
+    const cards = compareCards(
+      data([
+        { leisure: leisure({}) },
+        { leisure: leisure({ capped: ["karaoke"] }) },
+        {
+          leisure: leisure({
+            counts: {
+              pc_room: 1,
+              karaoke: null,
+              board_game: 0,
+              escape_room: 0,
+              billiards: 0,
+              bowling: 0,
+            },
+          }),
+        },
+        {
+          leisure: leisure({
+            unavailable_reason: "source_unavailable",
+          }),
+        },
+      ]),
+      "평",
+    );
+    const lines = card(cards, "leisure").lines;
+    expect(lines[0]).toMatchObject({
+      main: "1km 안 59곳",
+      sub: "PC방 6 · 노래방 45 · 보드게임카페 1 · 방탈출카페 1 · 당구장 6 · 볼링장 0",
+    });
+    expect(lines[1].main).toBe("1km 안 59곳 이상");
+    expect(lines[1].sub).toContain("노래방 45+");
+    expect(lines[2].main).toBe("1km 안 1곳 이상");
+    expect(lines[2].sub).toContain("노래방 ?");
+    expect(lines[3]).toMatchObject({
+      main: "불러오지 못했어요",
+      missing: true,
+    });
+  });
+
   it("교통: 가까운 역과 버스 정류장 수, 반경 안에 역이 없으면 따로 알린다", () => {
     const st = (stations: any[]): Load<Stations> => ({
       state: "ok",
@@ -307,5 +366,43 @@ describe("관심 목록 → 비교 화면", () => {
     );
     expect(await screen.findByText("단지0")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "비교하기" })).toBeNull();
+  });
+});
+
+describe("leisureView", () => {
+  it("업종별 값과 합계를 넘기는 카드에 맞게 만든다", () => {
+    const v = leisureView({
+      radius_m: 1000,
+      counts: {
+        pc_room: 9,
+        karaoke: 45,
+        board_game: 3,
+        escape_room: 0,
+        billiards: null,
+        bowling: 1,
+      },
+      capped: ["karaoke"],
+      unavailable_reason: null,
+    });
+    expect(v?.totalLabel).toBe("58곳 이상");
+    expect(v?.kinds.map((k) => k.value)).toEqual(["9", "45+", "3", "0", "?", "1"]);
+  });
+
+  it("카카오를 아예 못 부르면 null", () => {
+    expect(
+      leisureView({
+        radius_m: 1000,
+        counts: {
+          pc_room: null,
+          karaoke: null,
+          board_game: null,
+          escape_room: null,
+          billiards: null,
+          bowling: null,
+        },
+        capped: [],
+        unavailable_reason: "source_unavailable",
+      }),
+    ).toBeNull();
   });
 });

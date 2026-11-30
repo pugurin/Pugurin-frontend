@@ -321,7 +321,7 @@ export type Stations = {
   subway: { radius_m: number; stations: NearbyStation[] } | null;
   bus: { radius_m: number; stops: NearbyBusStop[] } | null;
 };
-// 단지 주변 놀거리 개수(앱이 정한 가안 · 백엔드 API 없음)
+// 단지 주변 놀거리 개수(`/complexes/{id}/leisure`, 카카오 키워드 검색)
 export type LeisureKind =
   | "pc_room"
   | "karaoke"
@@ -331,7 +331,12 @@ export type LeisureKind =
   | "bowling";
 export type Leisure = {
   radius_m: number;
-  counts: Record<LeisureKind, number>;
+  // 그 업종을 카카오에서 못 받았으면 null
+  counts: Record<LeisureKind, number | null>;
+  // 카카오가 45개까지만 줘서 실제로는 더 있을 수 있는 업종
+  capped: LeisureKind[];
+  // 전부 못 받았거나 서버에 카카오 키가 없으면 source_unavailable
+  unavailable_reason: "source_unavailable" | null;
 };
 // 정비사업 유형. 백엔드 RedevelopmentOut.kind와 같다
 export type RedevelopmentKind =
