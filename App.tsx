@@ -100,7 +100,8 @@ import {
 } from "./src/state/commute";
 type Route =
   // error: 웹 리다이렉트 로그인이 돌아와서 실패했을 때 안내
-  | { kind: "login"; error?: string }
+  // fromInbox: 알림함 위 로그인 시트에서 가입으로 갔다가 로그인으로 돌아왔으면 다시 가입할 때 넘겨 준다
+  | { kind: "login"; error?: string; fromInbox?: boolean }
   // 가입 완료(자동으로 만든 닉네임 안내)
   // fromInbox: 알림함 위 로그인 시트에서 가입했으면 닫을 때 알림함으로 돌아간다
   | { kind: "joined"; user: User; fromInbox?: boolean }
@@ -536,7 +537,14 @@ export default function App() {
       }));
       return;
     }
-    setRoute((r) => (r?.kind === "notifications" ? r : null));
+    // 알림함에서 시작한 로그인 화면(가입에서 돌아온 경우)에서 로그인해도 알림함으로 간다
+    setRoute((r) =>
+      r?.kind === "notifications"
+        ? r
+        : r?.kind === "login" && r.fromInbox
+          ? { kind: "notifications" }
+          : null,
+    );
     notify(`${next.user.nickname}님, 다시 만나 반가워요`);
   };
   // 웹 소셜 로그인에서 돌아왔으면 로그인을 마친다. 처음 온 사람은 가입 화면으로
@@ -676,9 +684,14 @@ export default function App() {
     overlay = (
       <LoginScreen
         auth={auth}
-        onBack={() => setRoute(null)}
+        // 알림함에서 시작한 로그인이면 닫을 때 알림함으로 돌아간다
+        onBack={() =>
+          setRoute(route.fromInbox ? { kind: "notifications" } : null)
+        }
         onSession={(next) => signedIn(next, false)}
-        onSignup={(signup) => setRoute({ kind: "signup", signup })}
+        onSignup={(signup) =>
+          setRoute({ kind: "signup", signup, fromInbox: route.fromInbox })
+        }
         initialError={route.error}
       />
     );
@@ -696,12 +709,13 @@ export default function App() {
       <SignupScreen
         auth={auth}
         signup={route.signup}
-        onBack={() => setRoute({ kind: "login" })}
+        onBack={() => setRoute({ kind: "login", fromInbox: route.fromInbox })}
         onSession={(next) => signedIn(next, true)}
         onExpired={() =>
           setRoute({
             kind: "login",
             error: "가입 시간이 지났어요. 다시 로그인해 주세요",
+            fromInbox: route.fromInbox,
           })
         }
       />
