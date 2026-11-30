@@ -37,6 +37,9 @@ describe("개인정보처리방침 페이지", () => {
     expect(html).toContain("이메일 주소(직접 입력해");
     expect(html).toMatch(/이메일 수신을 끄거나 회원 탈퇴하면\s*바로 삭제/);
     expect(html).toMatch(/Google LLC\(Gmail 이메일 발송\)/);
+    // 위탁 표에도 Gmail 행이 있어 Google Cloud 행의 "국외로 이전하지 않습니다"와 모순되지 않는다
+    expect(html).toMatch(/<th>Google LLC\(Gmail 발송\)<\/th>/);
+    expect(html).toMatch(/10분이 지나면 만료되어 쓸 수 없고, 늦어도 하루 안에 삭제/);
     expect(html).toContain("2026년 11월 30일부터 시행");
   });
 

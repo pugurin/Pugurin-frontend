@@ -9,6 +9,10 @@ type Env = {
 
 export const PENDING_REPORT_KEY = "pugurin.pendingReport";
 
+// 서버의 리포트 id는 UUID다(샘플 모드는 sample-report-날짜). 잘린 링크 같은 다른 값은 열지 않는다
+const REPORT_ID =
+  /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|sample-report-\d{4}-\d{2}-\d{2})$/i;
+
 // 주소의 ?report=를 읽고 주소창에서 지운다. 없으면 로그인 전에 남겨 둔 id를 본다
 export function takeReportLink(env: Env): string | null {
   const params = new URLSearchParams(env.location.search);
@@ -21,7 +25,7 @@ export function takeReportLink(env: Env): string | null {
     "",
     `${env.location.pathname}${rest ? `?${rest}` : ""}${env.location.hash}`,
   );
-  return id || null;
+  return id && REPORT_ID.test(id) ? id : null;
 }
 
 export function keepPendingReport(env: Pick<Env, "storage">, id: string) {

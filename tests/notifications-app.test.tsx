@@ -261,7 +261,7 @@ describe("리포트 링크 열기(App)", () => {
   it("없는 리포트면 알림함 목록으로 간다", async () => {
     process.env.EXPO_PUBLIC_AUTH_MODE = "sample";
     storage.values.session = { source: "sample", user: sampleUser };
-    window.history.replaceState(null, "", "/?report=missing-report");
+    window.history.replaceState(null, "", "/?report=00000000-0000-4000-8000-000000000000");
     render(<App />);
     expect(await screen.findByText(LIST_TITLE, {}, { timeout: 3000 })).toBeTruthy();
     expect(screen.queryByText(HEADLINE)).toBeNull();
