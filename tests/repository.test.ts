@@ -232,3 +232,67 @@ describe("학교 이름 검색", () => {
     expect(r.data).toEqual([expect.objectContaining({ type: "school", name: "우동초등학교" })]);
   });
 });
+
+describe("이메일 리포트 API 계약", () => {
+  const calls: { url: string; method?: string; body?: string }[] = [];
+  const apiRepo = (res: () => Response) => {
+    calls.length = 0;
+    return new Repository(
+      "api",
+      new ApiClient("http://api", "d", async (value, init) => {
+        calls.push({ url: String(value), method: init?.method, body: init?.body as string });
+        return res();
+      }),
+    );
+  };
+  const settings = {
+    weekly_report: true,
+    email_available: true,
+    email: { address: "a@b.kr", verified: true },
+    pending_email: null,
+  };
+
+  it("reportSetting은 이메일 칸 필드를 그대로 돌려준다", async () => {
+    const repo = apiRepo(() => new Response(JSON.stringify({ data: settings })));
+    expect(await repo.reportSetting()).toEqual(settings);
+    expect(calls[0].url).toBe("http://api/notifications/settings");
+  });
+
+  it("샘플 모드는 email_available:false", async () => {
+    const repo = new Repository("sample", {} as never);
+    expect((await repo.reportSetting()).email_available).toBe(false);
+  });
+
+  it("requestEmailCode는 POST /notifications/email {email}", async () => {
+    const repo = apiRepo(() => new Response(null, { status: 204 }));
+    await repo.requestEmailCode("a@b.kr");
+    expect(calls[0]).toMatchObject({ url: "http://api/notifications/email", method: "POST" });
+    expect(JSON.parse(calls[0].body!)).toEqual({ email: "a@b.kr" });
+  });
+
+  it("verifyEmailCode는 POST /notifications/email/verify {code}로 설정을 돌려받는다", async () => {
+    const repo = apiRepo(() => new Response(JSON.stringify({ data: settings })));
+    expect(await repo.verifyEmailCode("123456")).toEqual(settings);
+    expect(calls[0]).toMatchObject({ url: "http://api/notifications/email/verify", method: "POST" });
+    expect(JSON.parse(calls[0].body!)).toEqual({ code: "123456" });
+  });
+
+  it("removeEmail은 DELETE /notifications/email", async () => {
+    const repo = apiRepo(() => new Response(null, { status: 204 }));
+    await repo.removeEmail();
+    expect(calls[0]).toMatchObject({ url: "http://api/notifications/email", method: "DELETE" });
+  });
+
+  it("서버 오류의 코드와 메시지를 ApiError로 낸다", async () => {
+    const repo = apiRepo(
+      () =>
+        new Response(JSON.stringify({ error: { code: "EXPIRED", message: "코드가 만료됐어요" } }), {
+          status: 410,
+        }),
+    );
+    await expect(repo.verifyEmailCode("123456")).rejects.toMatchObject({
+      code: "EXPIRED",
+      message: "코드가 만료됐어요",
+    });
+  });
+});

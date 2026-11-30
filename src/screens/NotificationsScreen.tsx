@@ -6,9 +6,11 @@ import type {
   AppNotification,
   InterestReport,
   InterestReportComplex,
+  ReportSetting,
 } from "../api/types";
 import { Btn, Header, StateCard, T, s } from "../components/ui";
 import { C } from "../theme/tokens";
+import { EmailReportSetting } from "./EmailReportSetting";
 
 // 서버에 그 경로·알림이 없다(404). 다시 시도해도 같으니 버튼을 두지 않는다
 const notFound = (e: unknown) =>
@@ -83,6 +85,9 @@ export function NotificationsScreen({
   }, [repo, loggedIn, retry]);
   // 주간 리포트 받기. 받아 오기 전·못 받았으면 null이라 스위치를 그리지 않는다
   const [weekly, setWeekly] = useState<boolean | null>(null);
+  // 이메일 칸이 보여 줄 서버 설정. 스위치를 껐다 켜면 새로 읽어 key가 바뀐다
+  const [setting, setSetting] = useState<ReportSetting | null>(null);
+  const [settingKey, setSettingKey] = useState(0);
   const [weeklyFailed, setWeeklyFailed] = useState(false);
   const [weeklyRetry, setWeeklyRetry] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -90,13 +95,16 @@ export function NotificationsScreen({
     setWeeklyFailed(false);
     if (!loggedIn) {
       setWeekly(null);
+      setSetting(null);
       return;
     }
     const a = new AbortController();
     repo
       .reportSetting(a.signal)
       .then((r) => {
-        if (!a.signal.aborted) setWeekly(r.weekly_report);
+        if (a.signal.aborted) return;
+        setWeekly(r.weekly_report);
+        setSetting(r);
       })
       // 설정을 못 받으면 스위치 대신 짧은 안내와 다시 시도를 두고, 목록은 그대로 보여 준다
       .catch(() => {
@@ -110,7 +118,14 @@ export function NotificationsScreen({
     setSaving(true);
     repo
       .setReportSetting(on)
-      .then((r) => setWeekly(r.weekly_report))
+      .then(async (r) => {
+        setWeekly(r.weekly_report);
+        // 끄면 서버가 주소를 잊으니, 다시 켠 뒤에는 설정을 새로 읽는다
+        if (!on) return setSetting(null);
+        const fresh = await repo.reportSetting().catch(() => r);
+        setSetting(fresh);
+        setSettingKey((k) => k + 1);
+      })
       .catch(() => {
         setWeekly(before);
         notify("설정을 바꾸지 못했어요");
@@ -158,6 +173,9 @@ export function NotificationsScreen({
                 매주 월요일에 관심 단지의 한 주 소식을 알림함으로 보내 드려요
               </T>
             </View>
+          )}
+          {weekly === true && setting?.email_available && (
+            <EmailReportSetting key={settingKey} repo={repo} setting={setting} />
           )}
           {weekly === null && weeklyFailed && !notReady && (
             <View

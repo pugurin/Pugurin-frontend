@@ -485,3 +485,152 @@ describe("더보기 알림 줄", () => {
     expect(screen.queryByLabelText(/안 읽은 알림/)).toBeNull();
   });
 });
+
+describe("이메일로도 받기", () => {
+  const base = {
+    weekly_report: true,
+    email_available: true,
+    email: null,
+    pending_email: null,
+  };
+  const renderWith = (setting: object, repo = sampleRepo(), notify = noop) => {
+    vi.spyOn(repo, "reportSetting").mockResolvedValue(setting as never);
+    render(
+      <NotificationsScreen
+        repo={repo}
+        loggedIn
+        onBack={noop}
+        onOpen={noop}
+        onLogin={noop}
+        notify={notify}
+      />,
+    );
+    return repo;
+  };
+  const type = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const disabled = (el: HTMLElement) => el.getAttribute("aria-disabled") === "true";
+
+  it("email_available이 false면 칸을 숨긴다", async () => {
+    renderWith({ ...base, email_available: false });
+    await screen.findByRole("switch", { name: "주간 리포트 받기" });
+    expect(screen.queryByLabelText("이메일 주소")).toBeNull();
+  });
+
+  it("주간 리포트 받기가 꺼져 있으면 칸을 숨긴다", async () => {
+    renderWith({ ...base, weekly_report: false });
+    await screen.findByRole("switch", { name: "주간 리포트 받기" });
+    expect(screen.queryByLabelText("이메일 주소")).toBeNull();
+  });
+
+  it("코드를 보내고 인증하면 주소와 끄기를 보인다", async () => {
+    const repo = renderWith(base);
+    const send = vi.spyOn(repo, "requestEmailCode").mockResolvedValue();
+    const verify = vi.spyOn(repo, "verifyEmailCode").mockResolvedValue({
+      ...base,
+      email: { address: "a@b.kr", verified: true },
+    });
+    await screen.findByLabelText("이메일 주소");
+    type("이메일 주소", " A@b.kr ");
+    fireEvent.click(screen.getByRole("button", { name: "인증 코드 받기" }));
+    await screen.findByLabelText("인증 코드 6자리");
+    expect(send).toHaveBeenCalledWith("a@b.kr");
+    type("인증 코드 6자리", "123456");
+    fireEvent.click(screen.getByRole("button", { name: "확인" }));
+    await screen.findByText("a@b.kr");
+    expect(verify).toHaveBeenCalledWith("123456");
+    expect(screen.getByRole("button", { name: "끄기" })).toBeTruthy();
+  });
+
+  it("끄기를 누르면 removeEmail 뒤 주소 입력으로 돌아간다", async () => {
+    const repo = renderWith({ ...base, email: { address: "a@b.kr", verified: true } });
+    const remove = vi.spyOn(repo, "removeEmail").mockResolvedValue();
+    fireEvent.click(await screen.findByRole("button", { name: "끄기" }));
+    await screen.findByLabelText("이메일 주소");
+    expect(remove).toHaveBeenCalled();
+  });
+
+  it("다시 받기는 60초 동안 누를 수 없다", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      const repo = renderWith(base);
+      const send = vi.spyOn(repo, "requestEmailCode").mockResolvedValue();
+      await act(async () => {});
+      type("이메일 주소", "a@b.kr");
+      fireEvent.click(screen.getByRole("button", { name: "인증 코드 받기" }));
+      await act(async () => {});
+      const again = () => screen.getByRole("button", { name: /다시 받기/ });
+      expect(disabled(again())).toBe(true);
+      await act(async () => {
+        vi.advanceTimersByTime(59_000);
+      });
+      expect(disabled(again())).toBe(true);
+      await act(async () => {
+        vi.advanceTimersByTime(1_000);
+      });
+      expect(disabled(again())).toBe(false);
+      fireEvent.click(again());
+      await act(async () => {});
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(disabled(again())).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("틀린 코드는 서버 메시지를 보이고, 410이면 주소 입력으로 돌아간다", async () => {
+    const repo = renderWith({ ...base, pending_email: "a@b.kr" });
+    const verify = vi
+      .spyOn(repo, "verifyEmailCode")
+      .mockRejectedValueOnce(new ApiError("코드가 달라요. 4번 남았어요", "VALIDATION_ERROR"))
+      .mockRejectedValueOnce(new ApiError("코드가 만료됐어요", "EXPIRED"));
+    await screen.findByLabelText("인증 코드 6자리");
+    type("인증 코드 6자리", "000000");
+    fireEvent.click(screen.getByRole("button", { name: "확인" }));
+    await screen.findByText("코드가 달라요. 4번 남았어요");
+    expect(screen.getByLabelText("인증 코드 6자리")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "확인" }));
+    await screen.findByText("코드가 만료됐어요");
+    expect(screen.getByLabelText("이메일 주소")).toBeTruthy();
+    expect(verify).toHaveBeenCalledTimes(2);
+  });
+
+  it("보내기가 429면 서버 메시지를 보인다", async () => {
+    const repo = renderWith(base);
+    vi.spyOn(repo, "requestEmailCode").mockRejectedValue(
+      new ApiError("잠시 뒤에 다시 시도해 주세요", "RATE_LIMITED"),
+    );
+    await screen.findByLabelText("이메일 주소");
+    type("이메일 주소", "a@b.kr");
+    fireEvent.click(screen.getByRole("button", { name: "인증 코드 받기" }));
+    await screen.findByText("잠시 뒤에 다시 시도해 주세요");
+    expect(screen.getByLabelText("이메일 주소")).toBeTruthy();
+  });
+
+  it("새 주소를 인증하는 동안에도 인증된 주소를 계속 보인다", async () => {
+    renderWith({
+      ...base,
+      email: { address: "old@b.kr", verified: true },
+      pending_email: "new@b.kr",
+    });
+    await screen.findByLabelText("인증 코드 6자리");
+    expect(screen.getByText(/old@b\.kr/)).toBeTruthy();
+    expect(screen.getByText(/new@b\.kr/)).toBeTruthy();
+  });
+
+  it("스위치를 껐다 켜면 설정을 다시 읽는다", async () => {
+    const repo = renderWith({ ...base, email: { address: "a@b.kr", verified: true } });
+    const get = repo.reportSetting as unknown as ReturnType<typeof vi.fn>;
+    vi.spyOn(repo, "setReportSetting").mockImplementation(async (on) => ({
+      weekly_report: on,
+    }));
+    await screen.findByText("a@b.kr");
+    fireEvent.click(await screen.findByRole("switch", { name: "주간 리포트 받기" }));
+    await waitFor(() => expect(screen.queryByText("a@b.kr")).toBeNull());
+    get.mockResolvedValue(base);
+    fireEvent.click(await screen.findByRole("switch", { name: "주간 리포트 받기" }));
+    await screen.findByLabelText("이메일 주소");
+    expect(get).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("a@b.kr")).toBeNull();
+  });
+});

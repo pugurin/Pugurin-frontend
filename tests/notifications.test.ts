@@ -160,13 +160,14 @@ describe("샘플 모드", () => {
 
   it("리포트 받기는 기본 켜짐이고, 끄면 다시 읽어도 꺼져 있다", async () => {
     const repo = new Repository("sample", new ApiClient("http://x", "d"));
-    expect(await repo.reportSetting()).toEqual({ weekly_report: true });
+    expect(await repo.reportSetting()).toEqual({ weekly_report: true, email_available: false });
     expect(await repo.setReportSetting(false)).toEqual({
       weekly_report: false,
+      email_available: false,
     });
-    expect(await repo.reportSetting()).toEqual({ weekly_report: false });
+    expect(await repo.reportSetting()).toEqual({ weekly_report: false, email_available: false });
     await repo.setReportSetting(true);
-    expect(await repo.reportSetting()).toEqual({ weekly_report: true });
+    expect(await repo.reportSetting()).toEqual({ weekly_report: true, email_available: false });
   });
 
   it("알림 샘플에 interest_report가 있고 읽음 처리된다", async () => {
