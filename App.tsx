@@ -66,7 +66,7 @@ import {
   matchingStatus,
   type MatchingRecord,
 } from "./src/glossary/matching";
-import { kstDateKey, todayLabel } from "./src/glossary/today";
+import { kstDateKey, pickToday, todayLabel } from "./src/glossary/today";
 import {
   SampleAuth,
   toStored,
@@ -977,6 +977,7 @@ export default function App() {
                     onMeta={setDataMeta}
                     onParcel={setLastParcel}
                     onToday={() => setRoute({ kind: "matching" })}
+                    todayTerm={todayEnabled ? pickToday(terms, todayKey) : null}
                     auction={auction}
                     onAuction={setAuction}
                     onAuctionList={(args) =>

@@ -208,7 +208,7 @@ describe("카카오 지도 런타임", () => {
   it("초등학교 통학구역은 초등학교 색 다각형으로 그리고, null을 받으면 지운다", () => {
     const zone = { type: "MultiPolygon" as const, coordinates: [[[[129.1, 35.1], [129.2, 35.1], [129.2, 35.2], [129.1, 35.1]]], [[[129.3, 35.3], [129.4, 35.3], [129.4, 35.4], [129.3, 35.3]]]] };
     const { receive } = start("test-key", props({ schoolZone: zone }));
-    const polys = () => fake.shapes.filter((s) => s.map && s.options.strokeColor === "#D08A00");
+    const polys = () => fake.shapes.filter((s) => s.map && s.options.strokeColor === "#2E2F4F");
     expect(polys()).toHaveLength(2);
     expect(polys()[0].options).toMatchObject({ fillOpacity: 0.24, strokeWeight: 3.5, zIndex: 0 });
     receive({ type: "state", zone: null } as any);
@@ -323,12 +323,12 @@ describe("경매 마커", () => {
     expect(live()).toHaveLength(2);
   });
 
-  it("꼬리 있는 마커는 꼬리 끝(상자 아래 7px)을 좌표에 맞춘다", () => {
+  it("꼬리 있는 마커는 꼬리 끝(상자 아래 6px)을 좌표에 맞춘다", () => {
     const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(40);
     const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(20);
     try {
       start("test-key", props({ markers: [], auctions: [{ ...auction, complex_id: null }] }));
-      expect(auctionOverlay().options).toMatchObject({ xAnchor: 0.5, yAnchor: 27 / 20 });
+      expect(auctionOverlay().options).toMatchObject({ xAnchor: 0.5, yAnchor: 26 / 20 });
     } finally {
       width.mockRestore();
       height.mockRestore();
@@ -398,7 +398,7 @@ describe("학교 마커", () => {
     expect(shape.classList.contains("diamond")).toBe(true);
     expect(shape.textContent).toBe("고");
     expect(button.querySelector(".name")!.textContent).toBe("해운대여고");
-    expect(button.style.getPropertyValue("--color")).toBe("#5B3FA0");
+    expect(button.style.getPropertyValue("--color")).toBe("#2E2F4F");
   });
 
   it("학교는 칸 가운데가 아니라 도형 배지 가운데(왼쪽에서 14.5px)를 좌표에 맞춘다", () => {

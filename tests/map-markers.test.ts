@@ -166,11 +166,11 @@ describe("단지 마커 대표 평형(typical)", () => {
 });
 
 describe("런타임에 넘기는 마커", () => {
-  it("선택된 마커는 먹색과 가장 높은 우선순위를 가진다", () => {
+  it("선택된 마커는 남색과 가장 높은 우선순위를 가진다", () => {
     const [r, c] = markerItems([region, complex({})], "apartment", "평", "c1");
     expect(c).toMatchObject({
       id: "c1",
-      color: "#111110",
+      color: "#2E2F4F",
       rank: 0,
       lat: 35.15,
       lng: 129.14,
@@ -310,18 +310,18 @@ describe("경매 마커", () => {
       lng: 129.14,
     });
   });
-  it("묶음을 선택하면 먹색과 가장 높은 우선순위를 가진다", () => {
+  it("묶음을 선택하면 남색과 가장 높은 우선순위를 가진다", () => {
     const [g] = auctionItems(
       [a1, { ...a1, id: "a3" }],
       [complexMarker("c1")],
       "auction-group:c1",
       today,
     );
-    expect(g).toMatchObject({ color: "#111110", rank: 0 });
+    expect(g).toMatchObject({ color: "#2E2F4F", rank: 0 });
   });
-  it("선택된 경매는 먹색과 가장 높은 우선순위를 가진다", () => {
+  it("선택된 경매는 남색과 가장 높은 우선순위를 가진다", () => {
     const [a] = auctionItems([a1], [], "auction:a1", today);
-    expect(a).toMatchObject({ color: "#111110", rank: 0 });
+    expect(a).toMatchObject({ color: "#2E2F4F", rank: 0 });
   });
   it("경매는 실거래보다 뒤에, 서버 순서대로 자리를 잡는다", () => {
     const [first, second] = auctionItems([a1, a2], [], null, today);
@@ -365,7 +365,7 @@ describe("학교 마커", () => {
         title: "",
         sub: "",
         region: false,
-        color: "#5B3FA0",
+        color: "#2E2F4F",
         rank: 5,
       }),
     ]);
@@ -379,7 +379,7 @@ describe("학교 마커", () => {
   it("선택된 학교는 rank 0이고 색은 그대로다", () => {
     expect(schoolItems([hs], "school:h1")[0]).toMatchObject({
       rank: 0,
-      color: "#5B3FA0",
+      color: "#2E2F4F",
     });
   });
 });

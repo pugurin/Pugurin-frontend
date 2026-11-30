@@ -30,6 +30,7 @@ import type {
   RegionMarker,
   School,
   SearchResult,
+  Term,
 } from "../api/types";
 import {
   changeDeal,
@@ -52,11 +53,13 @@ import {
   hospitalAreas,
   type HospitalArea,
 } from "../state/hospital";
-import { C } from "../theme/tokens";
+import { C, LINE } from "../theme/tokens";
+import { TodayTermChip } from "../components/TodayTermChip";
 import { Brand } from "../components/Brand";
 import {
   Btn,
   Chip,
+  Highlight,
   Icon,
   IconBtn,
   type IconName,
@@ -107,6 +110,7 @@ export function MapHome({
   onSearch,
   onGlossary,
   onToday,
+  todayTerm,
   interactionBlocked = false,
   onFilter,
   onList,
@@ -155,6 +159,8 @@ export function MapHome({
   // 오늘의 용어 (D01). null이면 카드를 보여주지 않는다(꺼짐·오늘 닫음·용어 없음)
   // 오늘의 용어(짝 맞추기) 바로가기. 카드는 용어사전 탭에 있다
   onToday?: () => void;
+  // 넓은 화면 지도 왼쪽 위 칩에 보여 줄 오늘의 용어. 없으면 칩을 그리지 않는다
+  todayTerm?: Term | null;
   // 땅 정보를 받아 오면 알린다. 오늘의 용어 '매물 카드 번역하기'에 쓴다
   onParcel?: (parcel: Parcel) => void;
   // 경매 탭. 켜면 실거래 마커 대신 경매 마커만 그린다
@@ -1291,9 +1297,9 @@ export function MapHome({
             {
               paddingHorizontal: 18,
               paddingVertical: 12,
-              backgroundColor: C.surface,
-              borderBottomWidth: 1,
-              borderColor: C.rule,
+              backgroundColor: C.bg,
+              borderBottomWidth: 1.5,
+              borderColor: C.ink,
               gap: 12,
               flexWrap: "nowrap",
             },
@@ -1312,10 +1318,9 @@ export function MapHome({
                 maxWidth: 360,
                 height: 44,
                 paddingHorizontal: 12,
-                borderWidth: 1,
-                borderColor: C.greenRule,
-                borderRadius: 10,
-                backgroundColor: C.bg,
+                ...LINE,
+                borderRadius: 12,
+                backgroundColor: C.surface,
               },
             ]}
           >
@@ -1327,7 +1332,7 @@ export function MapHome({
           <View
             style={[
               s.row,
-              { gap: 3, backgroundColor: C.bg2, padding: 3, borderRadius: 10 },
+              { gap: 2, backgroundColor: C.surface, padding: 3, borderRadius: 12, ...LINE },
             ]}
           >
             {(Object.keys(PROPERTY) as (keyof typeof PROPERTY)[]).map((key) => (
@@ -1341,13 +1346,13 @@ export function MapHome({
                   paddingVertical: 9,
                   borderRadius: 8,
                   backgroundColor:
-                    filters.property_type === key ? C[key] : "transparent",
+                    filters.property_type === key ? C.ink : "transparent",
                 }}
               >
                 <T
                   size={14}
                   bold={filters.property_type === key}
-                  color={filters.property_type === key ? "#fff" : C.ink}
+                  color={filters.property_type === key ? C.bg : C.ink}
                 >
                   {PROPERTY[key]}
                 </T>
@@ -1381,18 +1386,26 @@ export function MapHome({
             )}
             <IconBtn name="filter" label="상세 필터" onPress={openFilter} />
           </View>
-          {onToday && (
-            <IconBtn name="today" label="오늘의 용어" onPress={onToday} />
-          )}
           <Pressable
             accessibilityRole="button"
             onPress={onGlossary ?? (() => onHelp("용어사전"))}
-            style={[s.row, { padding: 9 }]}
+            style={[
+              s.row,
+              {
+                height: 44,
+                paddingHorizontal: 14,
+                borderRadius: 12,
+                ...LINE,
+                backgroundColor: C.surface,
+              },
+            ]}
           >
-            <Icon name="book" color={C.brown} />
-            <T size={15} bold color={C.brown}>
-              용어사전
-            </T>
+            <Icon name="book" color={C.ink} />
+            <Highlight>
+              <T size={15} bold>
+                용어사전
+              </T>
+            </Highlight>
           </Pressable>
         </View>
       ) : (
@@ -1614,10 +1627,9 @@ export function MapHome({
                 top: Math.max(8, hover.point.y - 75),
                 padding: 14,
                 width: 220,
-                backgroundColor: C.surface,
-                borderWidth: 1,
-                borderColor: C.greenRule,
-                borderRadius: 10,
+                backgroundColor: C.bg,
+                ...LINE,
+                borderRadius: 12,
               }}
             >
               <T bold>
@@ -1630,6 +1642,11 @@ export function MapHome({
                   거래 {hover.marker.transaction_count}건
                 </T>
               )}
+            </View>
+          )}
+          {desktop && todayTerm && onToday && (
+            <View style={{ position: "absolute", left: 12, top: 12, zIndex: 2 }}>
+              <TodayTermChip term={todayTerm} onOpen={onToday} />
             </View>
           )}
           {/* 오른쪽 버튼 묶음은 지도 가운데 오류·안내 카드보다 위에 둔다 */}
@@ -2299,11 +2316,11 @@ function RailBtn({
         paddingVertical: 5,
         alignItems: "center",
         gap: 1,
-        backgroundColor: active ? C.ink : pressed ? C.bg2 : C.surface,
+        backgroundColor: active ? C.ink : pressed ? C.bg2 : C.bg,
       })}
     >
-      <Icon name={icon} size={17} color={active ? C.surface : C.ink} />
-      <T size={12} bold={active} color={active ? C.surface : C.ink}>
+      <Icon name={icon} size={17} color={active ? C.bg : C.ink} />
+      <T size={12} bold={active} color={active ? C.bg : C.ink}>
         {label}
       </T>
     </Pressable>
@@ -2311,12 +2328,11 @@ function RailBtn({
 }
 // 광고창 높이(닫기 버튼 44 + 위아래 여백 12 + 테두리). 실제 높이를 재기 전까지 학교 범례를 올릴 때 쓴다
 const AD_HEIGHT = 58;
-// 지도 광고창 오른쪽 여백. 오른쪽 버튼 묶음(오른쪽 12 + 메뉴 버튼 44 + 테두리 2)에 8을 더 띄운다
-const AD_RIGHT = 12 + 44 + 2 + 8;
+// 지도 광고창 오른쪽 여백. 오른쪽 버튼 묶음(오른쪽 12 + 메뉴 버튼 44 + 테두리 3)에 8을 더 띄운다
+const AD_RIGHT = 12 + 44 + 3 + 8;
 const float = {
-  backgroundColor: C.surface,
-  borderWidth: 1,
-  borderColor: C.rule,
-  borderRadius: 12,
-  boxShadow: "0 1px 2px rgba(17,17,16,.12),0 3px 10px rgba(17,17,16,.14)",
+  backgroundColor: C.bg,
+  ...LINE,
+  borderRadius: 14,
+  boxShadow: "0 2px 6px rgba(46,47,79,.16)",
 };

@@ -23,9 +23,9 @@ describe("학교 시트", () => {
     };
     render(<SchoolContent school={girlsHigh} meta={meta} />);
     const level = screen.getByText("고등학교");
-    // 레벨 색(#5B3FA0) 칩
+    // 레벨 색(#2E2F4F) 칩
     expect(getComputedStyle(level.parentElement!).backgroundColor).toBe(
-      "rgb(91, 63, 160)",
+      "rgb(46, 47, 79)",
     );
     expect(screen.getByText("사립")).toBeTruthy();
     expect(screen.getByText("여")).toBeTruthy();

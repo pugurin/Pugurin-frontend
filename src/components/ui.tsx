@@ -46,7 +46,7 @@ import {
   ArrowUpDown,
   type LucideIcon,
 } from "lucide-react-native";
-import { C, FONT } from "../theme/tokens";
+import { C, FONT, LINE } from "../theme/tokens";
 export const ICONS = {
   back: ArrowLeft,
   book: BookOpen,
@@ -237,15 +237,14 @@ export function Chip({
       onPress={onPress}
       style={({ pressed }) => [
         s.chip,
-        selected && { backgroundColor: color, borderColor: color },
-        disabled && { backgroundColor: C.bg2, borderStyle: "dashed" },
+        selected && { backgroundColor: color, borderColor: color },        disabled && { backgroundColor: C.bg2, borderStyle: "dashed" },
         pressed && { opacity: 0.7 },
       ]}
     >
       <T
         size={15}
         bold={selected}
-        color={disabled ? C.disabled : selected ? "#fff" : C.ink2}
+        color={disabled ? C.disabled : selected ? C.bg : C.ink}
       >
         {children}
       </T>
@@ -275,7 +274,7 @@ export function UnitToggle({
             hitSlop={6}
             style={[s.unitOption, selected && s.unitSelected]}
           >
-            <T size={14} bold={selected} color={selected ? C.ink : C.muted}>
+            <T size={14} bold={selected} color={selected ? C.bg : C.muted}>
               {u}
             </T>
           </Pressable>
@@ -426,8 +425,7 @@ export const s = StyleSheet.create({
   },
   secondary: {
     backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.rule,
+    ...LINE,
   },
   iconBtn: {
     width: 38,
@@ -440,17 +438,17 @@ export const s = StyleSheet.create({
     height: 34,
     paddingHorizontal: 10,
     borderRadius: 22,
-    borderWidth: 1,
-    borderColor: C.rule,
+    ...LINE,
     backgroundColor: C.surface,
     alignItems: "center",
     justifyContent: "center",
   },
   unitToggle: {
     flexDirection: "row",
-    padding: 3,
+    padding: 2,
     borderRadius: 10,
-    backgroundColor: C.bg2,
+    ...LINE,
+    backgroundColor: C.surface,
   },
   unitOption: {
     minWidth: 38,
@@ -461,9 +459,7 @@ export const s = StyleSheet.create({
     justifyContent: "center",
   },
   unitSelected: {
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.rule,
+    backgroundColor: C.ink,
   },
   header: {
     height: 52,
@@ -498,3 +494,22 @@ export const s = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.bg },
   link: { color: C.apartment, textDecorationLine: "underline" },
 });
+// 형광펜. 글자 아래쪽 40%에 머스터드를 깐다. 용어·용어사전처럼 "배울 거리"에만 쓴다
+export function Highlight({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={{ position: "relative" }}>
+      <View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          left: -1,
+          right: -1,
+          bottom: 1,
+          height: "42%",
+          backgroundColor: C.mustard,
+        }}
+      />
+      {children}
+    </View>
+  );
+}

@@ -16,6 +16,7 @@ export const SCHOOL_SOURCE = "나이스 교육정보 개방 포털";
 export type SchoolShape = "circle" | "square" | "diamond";
 
 // 학교급별 표시 정의
+// 학교급은 색이 아니라 도형과 글자(초·중·고)로 구분한다. 머스터드는 용어 형광펜 전용이라 쓰지 않는다
 // name: 시트 칩, legend: 범례, badge: 마커 도형 안 글자
 // rank: 마커 겹침 우선순위(작을수록 앞). 선택된 학교는 0이고, 지도에서는 attach 경매보다 뒤에 놓는다
 export const SCHOOL_LEVEL: Record<
@@ -30,7 +31,7 @@ export const SCHOOL_LEVEL: Record<
   }
 > = {
   elementary: {
-    color: "#D08A00",
+    color: "#2E2F4F",
     shape: "circle",
     badge: "초",
     name: "초등학교",
@@ -38,7 +39,7 @@ export const SCHOOL_LEVEL: Record<
     rank: 5.2,
   },
   middle: {
-    color: "#1F8A87",
+    color: "#2E2F4F",
     shape: "square",
     badge: "중",
     name: "중학교",
@@ -46,7 +47,7 @@ export const SCHOOL_LEVEL: Record<
     rank: 5.1,
   },
   high: {
-    color: "#5B3FA0",
+    color: "#2E2F4F",
     shape: "diamond",
     badge: "고",
     name: "고등학교",
