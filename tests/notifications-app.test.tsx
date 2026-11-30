@@ -104,6 +104,36 @@ describe("알림함 로그인(App)", () => {
     ).toBeTruthy();
   });
 
+  it("알림함에서 가입 화면으로 갔다가 로그인으로 돌아가 다시 가입해도 가입 완료 화면을 닫을 때 알림함으로 돌아온다", async () => {
+    process.env.EXPO_PUBLIC_AUTH_MODE = "sample";
+    storage.values = {};
+    render(<App />);
+    fireEvent.click(await screen.findByText("더보기"));
+    fireEvent.click(await screen.findByText("알림"));
+    fireEvent.click(await screen.findByText("로그인"));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "카카오로 시작하기" }),
+    );
+    // 가입(약관 동의) 화면에서 뒤로 가면 로그인 화면이 나온다
+    await screen.findByRole("checkbox", { name: "모두 동의" });
+    fireEvent.click(screen.getByRole("button", { name: "뒤로 가기" }));
+    // 로그인 화면에서 다시 가입으로 넘어간다
+    fireEvent.click(
+      await screen.findByRole("button", { name: "카카오로 시작하기" }),
+    );
+    fireEvent.click(await screen.findByRole("checkbox", { name: "모두 동의" }));
+    fireEvent.click(screen.getByRole("button", { name: "동의하고 시작하기" }));
+    await screen.findByText("가입했어요", {}, { timeout: 3000 });
+    fireEvent.click(screen.getByRole("button", { name: "돌아가기" }));
+    expect(
+      await screen.findByText(
+        "관심 단지 주간 리포트 · 11/16~11/22",
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeTruthy();
+  });
+
   it("더보기에서 로그인하다 가입하면 가입 완료 화면을 닫을 때 알림함이 아니라 더보기로 돌아온다", async () => {
     process.env.EXPO_PUBLIC_AUTH_MODE = "sample";
     storage.values = {};

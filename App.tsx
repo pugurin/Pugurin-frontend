@@ -100,7 +100,8 @@ import {
 } from "./src/state/commute";
 type Route =
   // error: 웹 리다이렉트 로그인이 돌아와서 실패했을 때 안내
-  | { kind: "login"; error?: string }
+  // fromInbox: 알림함 위 로그인 시트에서 가입으로 갔다가 로그인으로 돌아왔으면 다시 가입할 때 넘겨 준다
+  | { kind: "login"; error?: string; fromInbox?: boolean }
   // 가입 완료(자동으로 만든 닉네임 안내)
   // fromInbox: 알림함 위 로그인 시트에서 가입했으면 닫을 때 알림함으로 돌아간다
   | { kind: "joined"; user: User; fromInbox?: boolean }
@@ -678,7 +679,9 @@ export default function App() {
         auth={auth}
         onBack={() => setRoute(null)}
         onSession={(next) => signedIn(next, false)}
-        onSignup={(signup) => setRoute({ kind: "signup", signup })}
+        onSignup={(signup) =>
+          setRoute({ kind: "signup", signup, fromInbox: route.fromInbox })
+        }
         initialError={route.error}
       />
     );
@@ -696,12 +699,13 @@ export default function App() {
       <SignupScreen
         auth={auth}
         signup={route.signup}
-        onBack={() => setRoute({ kind: "login" })}
+        onBack={() => setRoute({ kind: "login", fromInbox: route.fromInbox })}
         onSession={(next) => signedIn(next, true)}
         onExpired={() =>
           setRoute({
             kind: "login",
             error: "가입 시간이 지났어요. 다시 로그인해 주세요",
+            fromInbox: route.fromInbox,
           })
         }
       />
