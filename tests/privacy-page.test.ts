@@ -40,7 +40,7 @@ describe("개인정보처리방침 페이지", () => {
     // 위탁 표에도 Gmail 행이 있어 Google Cloud 행의 "국외로 이전하지 않습니다"와 모순되지 않는다
     expect(html).toMatch(/<th>Google LLC\(Gmail 발송\)<\/th>/);
     expect(html).toMatch(/10분이 지나면 만료되어 쓸 수 없고, 늦어도 하루 안에 삭제/);
-    expect(html).toContain("2026년 12월 7일부터 시행");
+    expect(html).toContain("2026년 12월 8일부터 시행");
   });
 
   it("소셜 로그인으로 받는 정보를 2절과 5절에서 똑같이 적는다", () => {
