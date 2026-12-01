@@ -9,9 +9,9 @@ afterEach(() => vi.restoreAllMocks());
 it("개인정보 처리방침 주소를 따로 넣지 않으면 배포한 공개 페이지(/privacy.html)를 연다", () => {
   // 웹은 같은 주소의 정적 페이지, 앱은 운영 웹 주소
   expect(privacyUrl(undefined, "web")).toBe("/privacy.html");
-  expect(privacyUrl("", "ios")).toBe("https://pugurin.vercel.app/privacy.html");
+  expect(privacyUrl("", "ios")).toBe("https://pugurin.store/privacy.html");
   expect(privacyUrl("", "android")).toBe(
-    "https://pugurin.vercel.app/privacy.html",
+    "https://pugurin.store/privacy.html",
   );
   // 환경 변수로 넣은 주소가 있으면 그 주소가 먼저다
   expect(privacyUrl("https://example.com/p", "web")).toBe(

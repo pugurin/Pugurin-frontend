@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// 구글 OAuth 동의 화면에 넣을 공개 개인정보처리방침(https://pugurin.vercel.app/privacy.html).
+// 구글 OAuth 동의 화면에 넣을 공개 개인정보처리방침(https://pugurin.store/privacy.html).
 // 앱 번들과 상관없는 정적 파일이라 public/에 둔다
 // 줄바꿈(포매터가 문장 중간에서 줄을 바꾼다)은 띄어쓰기 하나로 본다
 const html = readFileSync("public/privacy.html", "utf8").replace(/\s+/g, " ");

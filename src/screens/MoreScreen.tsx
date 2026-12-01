@@ -285,7 +285,7 @@ export function MoreScreen({
   );
 }
 // 공개 개인정보처리방침(public/privacy.html). 웹은 같은 주소의 정적 페이지를, 앱은 운영 웹 주소를 연다
-const PRODUCTION_WEB_URL = "https://pugurin.vercel.app";
+const PRODUCTION_WEB_URL = "https://pugurin.store";
 export function privacyUrl(
   configured = process.env.EXPO_PUBLIC_PRIVACY_URL,
   os = Platform.OS,
