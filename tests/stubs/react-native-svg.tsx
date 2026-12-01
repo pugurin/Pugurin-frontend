@@ -8,8 +8,14 @@ export default function Svg({ accessibilityLabel, children, ...p }: any) {
   );
 }
 export const Path = ({ d, fill }: any) => <path d={d} fill={fill} />;
+export const G = ({ transform, children }: any) => (
+  <g transform={transform}>{children}</g>
+);
 export const Line = (p: any) => <line x1={p.x1} x2={p.x2} y1={p.y1} y2={p.y2} />;
 export const Circle = (p: any) => <circle cx={p.cx} cy={p.cy} r={p.r} />;
-export const Rect = (p: any) => <rect x={p.x} y={p.y} width={p.width} height={p.height} />;
+// 로고(Brand)는 fill로 남색·크림을 칠해서 fill도 넘긴다
+export const Rect = (p: any) => (
+  <rect x={p.x} y={p.y} width={p.width} height={p.height} fill={p.fill} />
+);
 export const Polygon = (p: any) => <polygon points={p.points} />;
 export const Text = ({ children }: any) => <text>{children}</text>;
