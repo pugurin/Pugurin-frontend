@@ -47,6 +47,7 @@ import {
   DataDateScreen,
   type TermKind,
 } from "./src/screens/MoreScreen";
+import { RentCalcScreen } from "./src/screens/RentCalcScreen";
 import { TransactionsScreen } from "./src/screens/TransactionsScreen";
 import { AuctionsScreen } from "./src/screens/AuctionsScreen";
 import { InterestsScreen } from "./src/screens/InterestsScreen";
@@ -196,7 +197,9 @@ export default function App() {
   const [mode, setMode] = useState<Mode>(
     process.env.EXPO_PUBLIC_DATA_MODE === "sample" ? "sample" : "api",
   );
-  const [tab, setTab] = useState<"map" | "glossary" | "more">("map");
+  const [tab, setTab] = useState<"map" | "glossary" | "rent" | "more">(
+    "map",
+  );
   const [route, setRoute] = useState<Route | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   // 지도 경매 탭
@@ -1068,6 +1071,7 @@ export default function App() {
                     onToday={() => setRoute({ kind: "matching" })}
                   />
                 )}
+                {tab === "rent" && <RentCalcScreen />}
                 {tab === "more" && (
                   <MoreScreen
                     user={session?.user ?? null}
@@ -1129,6 +1133,7 @@ export default function App() {
                   [
                     ["map", "지도", "map"],
                     ["glossary", "용어사전", "book"],
+                    ["rent", "내 집 계산", "calc"],
                     ["more", "더보기", "more"],
                   ] as const
                 ).map(([k, label, icon]) => (

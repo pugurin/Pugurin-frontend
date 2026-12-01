@@ -44,6 +44,7 @@ import {
   Construction,
   Briefcase,
   ArrowUpDown,
+  Calculator,
   type LucideIcon,
 } from "lucide-react-native";
 import { C, FONT, LINE } from "../theme/tokens";
@@ -82,6 +83,7 @@ export const ICONS = {
   redev: Construction,
   work: Briefcase,
   swap: ArrowUpDown,
+  calc: Calculator,
 };
 export type IconName = keyof typeof ICONS;
 export function Icon({
@@ -237,7 +239,8 @@ export function Chip({
       onPress={onPress}
       style={({ pressed }) => [
         s.chip,
-        selected && { backgroundColor: color, borderColor: color },        disabled && { backgroundColor: C.bg2, borderStyle: "dashed" },
+        selected && { backgroundColor: color, borderColor: color },
+        disabled && { backgroundColor: C.bg2, borderStyle: "dashed" },
         pressed && { opacity: 0.7 },
       ]}
     >
