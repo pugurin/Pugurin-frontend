@@ -140,24 +140,36 @@ export function TrendCard({
     (p) => comparison?.find((c) => c.month === p.month)?.[metric] ?? null,
   );
   const valid = vals.flatMap((v, i) => (v == null ? [] : [{ v, i }]));
-  if (!valid.length)
-    return <T color={C.muted}>이 기간에는 표시할 통계가 없어요</T>;
   // 마지막 거래 뒤 빈 달은 그 가격으로 가로선을 긋는다. 동그라미는 실제 거래 달에만 찍는다.
   // 기간 앞쪽이 비면 기간 이전 마지막 값을 쓴다
   const held = holdLast(
     trend.map((p) => p[metric] ?? null),
     trend.length - items.length,
   );
+  // 기간 안에 거래 달이 하나도 없어도, 기간 이전 거래가 있으면 그 가격으로 가로선을 그린다
+  const carried = !valid.length;
+  if (carried && held[0] == null)
+    return <T color={C.muted}>이 기간에는 표시할 통계가 없어요</T>;
+  // 이어 그리는 가격이 나온 실제 거래 달 (기간 이전일 수 있다)
+  const allVals = trend.map((p) => p[metric] ?? null);
+  const priorI = allVals.findLastIndex(
+    (v, k) => v != null && k < trend.length - items.length,
+  );
+  const priorMonth = priorI >= 0 ? trend[priorI].month : undefined;
 
-  const first = valid[0],
-    last = valid.at(-1)!;
+  const first = carried ? { v: held[0]!, i: 0 } : valid[0],
+    last = carried ? first : valid.at(-1)!;
   // 선이 지나는 점: 실제 거래 달 + (기간 앞이 비면) 기간 이전 값에서 출발 + (마지막 거래 뒤가 비면) 같은 값으로 끝까지.
   // 거래 사이 빈 달은 점을 만들지 않아 실제 거래끼리 부드러운 곡선으로 이어진다
-  const linePts = [
-    ...(first.i > 0 && held[0] != null ? [{ v: held[0], i: 0 }] : []),
-    ...valid,
-    ...(last.i < items.length - 1 ? [{ v: last.v, i: items.length - 1 }] : []),
-  ];
+  const linePts = carried
+    ? [first, { v: first.v, i: items.length - 1 }]
+    : [
+        ...(first.i > 0 && held[0] != null ? [{ v: held[0], i: 0 }] : []),
+        ...valid,
+        ...(last.i < items.length - 1
+          ? [{ v: last.v, i: items.length - 1 }]
+          : []),
+      ];
   const shown =
     active != null && held[active] != null
       ? { v: held[active]!, i: active }
@@ -186,8 +198,8 @@ export function TrendCard({
 
   const lineSegs = [linePts.map((p) => ({ x: x(p.i), y: y(p.v) }))];
   const cmpSegs = [connected(cmp, x, y)].filter((g) => g.length);
-  const top = valid.reduce((a, b) => (b.v > a.v ? b : a));
-  const bottom = valid.reduce((a, b) => (b.v < a.v ? b : a));
+  const top = carried ? first : valid.reduce((a, b) => (b.v > a.v ? b : a));
+  const bottom = carried ? first : valid.reduce((a, b) => (b.v < a.v ? b : a));
   // "현재" 라벨은 보통 점 위에 쓴다. 현재가 최저이거나, 최고 라벨이 바로 옆(가로 90 이내)에 있으면 점 아래로 내린다
   const nowBelow =
     top.v !== bottom.v &&
@@ -203,7 +215,10 @@ export function TrendCard({
     const c = Math.min(items.length - 1, Math.max(0, i));
     // 거래 없는 달도 이어 간 값이 있으면 그 달을 보여 준다
     // 마지막 거래 뒤나 첫 거래 앞의 빈 달은 이어 간 값을 보여 주고, 거래 사이 빈 달은 가까운 거래 달로 붙는다
-    if (vals[c] != null || ((c > last.i || c < first.i) && held[c] != null))
+    if (
+      vals[c] != null ||
+      ((carried || c > last.i || c < first.i) && held[c] != null)
+    )
       return setActive(c);
     const near = valid.reduce((a, b) =>
       Math.abs(b.i - c) < Math.abs(a.i - c) ? b : a,
@@ -218,7 +233,9 @@ export function TrendCard({
         <T size={13} color={C.muted}>
           {active != null
             ? `${month(items[shown.i].month)} ${label} 중위값${shownHeld ? " · 거래 없음(직전 거래 가격)" : ""}`
-            : `${label} 중위값 · ${month(items[last.i].month)} 기준`}
+            : carried
+              ? `${label} 중위값 · ${month(priorMonth)} 기준 · 이 기간엔 거래 없음`
+              : `${label} 중위값 · ${month(items[last.i].month)} 기준`}
         </T>
         <T bold size={40} style={{ letterSpacing: -1.2 }}>
           {formatPrice(shown.v)}원
@@ -490,7 +507,9 @@ export function TrendCard({
             fill={lineColor}
             textAnchor={anchor(x(last.i))}
           >
-            {`현재 ${formatPrice(last.v)}`}
+            {carried
+              ? `${shortMonth(priorMonth)} 거래 ${formatPrice(last.v)}`
+              : `현재 ${formatPrice(last.v)}`}
           </Text>
           {active != null ? (
             <>
@@ -514,7 +533,7 @@ export function TrendCard({
                 />
               )}
             </>
-          ) : (
+          ) : carried ? null : (
             <>
               <Circle
                 cx={x(last.i)}

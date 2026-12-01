@@ -92,7 +92,9 @@ it("마지막 거래 뒤 빈 달은 같은 가격으로 가로선을 긋고, 동
     (p) => p.getAttribute("fill") === "none",
   )!;
   // 6달 모두 같은 높이의 점을 지난다
-  const ys = [...stroke.getAttribute("d")!.matchAll(/([\d.]+),([\d.]+)(?=\s|$)/g)].map((m) => m[2]);
+  const ys = [
+    ...stroke.getAttribute("d")!.matchAll(/([\d.]+),([\d.]+)(?=\s|$)/g),
+  ].map((m) => m[2]);
   expect(new Set(ys).size).toBe(1);
   expect(document.body.textContent).toContain("현재 2,041만");
   // 현재 점(바깥 원·안쪽 원)은 첫 달(실제 거래) 자리에 있다
@@ -151,4 +153,25 @@ it("세로축은 이 단지 선에 맞춰 좁게 잡는다 (지역 선이 멀리
   // 지역 선(500만)에 끌려 내려가지 않는다
   expect(document.body.textContent).not.toContain("500만");
   expect(document.body.textContent).toContain("2,000만");
+});
+
+it("고른 기간에 거래 달이 없어도 기간 이전 거래 가격으로 가로선을 그린다", () => {
+  // 36달 중 25번째 달(2026.01)에만 값이 있다. 6개월 탭은 그 뒤라 기간 안에 거래가 없다
+  const { container } = render(
+    <TrendCard trend={months(36, (i) => (i === 24 ? 10_300_000 : null))} />,
+  );
+  fireEvent.click(screen.getByText("6개월"));
+  const text = document.body.textContent ?? "";
+  expect(text).not.toContain("이 기간에는 표시할 통계가 없어요");
+  expect(text).toContain("2026.01 기준 · 이 기간엔 거래 없음");
+  expect(text).toContain("26.01 거래 1,030만");
+  const stroke = [...container.querySelectorAll("path")].find(
+    (p) => p.getAttribute("fill") === "none",
+  )!;
+  const ys = [
+    ...stroke.getAttribute("d")!.matchAll(/([\d.]+),([\d.]+)(?=\s|$)/g),
+  ].map((m) => m[2]);
+  expect(new Set(ys).size).toBe(1);
+  // 기간 안에 실제 거래가 없으니 동그라미는 찍지 않는다
+  expect(container.querySelectorAll("circle")).toHaveLength(0);
 });
