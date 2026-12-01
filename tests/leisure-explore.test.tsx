@@ -2,12 +2,13 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Linking } from "react-native";
-import { ApiClient } from "../src/api/client";
+import { ApiClient, ApiError } from "../src/api/client";
 import { Repository, sampleLeisurePlaces } from "../src/api/repository";
 import type { BBox, LeisurePlace, LeisurePlaces } from "../src/api/types";
 import { LeisureExploreContent } from "../src/screens/LeisureExploreContent";
 import {
   distanceLabel,
+  josa,
   movedAway,
   shortAddress,
   tooWide,
@@ -81,6 +82,8 @@ describe("샘플 모드", () => {
     expect(all.total).toBeGreaterThan(10);
     for (const p of all.items) {
       expect(p.lat).toBeGreaterThanOrEqual(BOX[1]);
+      expect(p.lat).toBeLessThanOrEqual(BOX[3]);
+      expect(p.lng).toBeGreaterThanOrEqual(BOX[0]);
       expect(p.lng).toBeLessThanOrEqual(BOX[2]);
     }
     const bowling = sampleLeisurePlaces(BOX, ["bowling"], 0, 10);
@@ -109,7 +112,7 @@ describe("볼거리 탐색 시트", () => {
     // 사진이 없으면 업종 그림
     expect(screen.getByText("사진이 없어요")).toBeTruthy();
     expect(screen.queryByText("이 지역에서 다시 찾기")).toBeNull();
-    fireEvent.click(screen.getByRole("link", { name: /노래방0/ }));
+    fireEvent.click(screen.getByRole("link", { name: /노래방0, 코인노래방/ }));
     expect(openURL).toHaveBeenCalledWith("http://place.map.kakao.com/0");
   });
 
@@ -161,5 +164,130 @@ describe("볼거리 탐색 시트", () => {
     const failing = fakeRepo(async () => page([], 0, { unavailable_reason: "source_unavailable" }));
     render(<LeisureExploreContent repo={failing.repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
     expect(await screen.findByText("볼거리를 불러오지 못했어요")).toBeTruthy();
+  });
+});
+
+describe("리뷰 반영(#193)", () => {
+  it("조사는 받침을 보고 고른다", () => {
+    expect(josa("PC방", "이", "가")).toBe("PC방이");
+    expect(josa("방탈출카페", "은", "는")).toBe("방탈출카페는");
+    expect(josa("노래방·보드게임카페", "은", "는")).toBe("노래방·보드게임카페는");
+    expect(josa("PC", "은", "는")).toBe("PC는");
+  });
+
+  it("샘플 가게가 겹치지 않고 모두 범위 안에 있다", () => {
+    const all = sampleLeisurePlaces(BOX, [], 0, 100).items;
+    const spots = new Set(all.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`));
+    expect(spots.size).toBe(all.length);
+  });
+
+  it("더 보기에서 카카오가 전부 실패하면 지금 목록·개수를 두고 안내한다", async () => {
+    const { repo } = fakeRepo(async (_b, _k, offset) =>
+      offset === 0
+        ? page([place(0)], 2)
+        : page([], 0, { unavailable_reason: "source_unavailable" }),
+    );
+    render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
+    expect(await screen.findByText("이 지역 볼거리 2곳")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    });
+    expect(screen.getByText("이 지역 볼거리 2곳")).toBeTruthy();
+    expect(screen.getByText("노래방0")).toBeTruthy();
+    expect(screen.getByText("더 불러오지 못했어요. 다시 눌러 주세요")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "더 보기" })).toBeTruthy();
+  });
+
+  it("더 보기가 네트워크 오류면 안내하고 다시 누를 수 있다", async () => {
+    const { repo } = fakeRepo(async (_b, _k, offset) => {
+      if (offset > 0) throw new ApiError("네트워크에 연결할 수 없어요");
+      return page([place(0)], 2);
+    });
+    render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
+    await screen.findByText("노래방0");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    });
+    expect(screen.getByText("네트워크에 연결할 수 없어요")).toBeTruthy();
+  });
+
+  it("둘째 쪽에서 받은 업종은 '불러오지 못했어요' 안내에서 빠진다", async () => {
+    const { repo } = fakeRepo(async (_b, _k, offset) =>
+      offset === 0
+        ? page([place(0)], 2, { unavailable_kinds: ["karaoke", "escape_room"] })
+        : page([place(1)], 2, { unavailable_kinds: ["escape_room"], capped: ["karaoke"] }),
+    );
+    render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
+    expect(await screen.findByText("노래방·방탈출카페는 불러오지 못했어요")).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    });
+    expect(screen.getByText("방탈출카페는 불러오지 못했어요")).toBeTruthy();
+    expect(screen.getByText("이 지역 볼거리 2곳 이상")).toBeTruthy();
+  });
+
+  it("업종을 바꾸면 이전 요청이 끝나도 로딩이 꺼지지 않는다", async () => {
+    let finishFirst: (v: unknown) => void = () => {};
+    const { repo } = fakeRepo((_b, kinds) =>
+      kinds.length === 0
+        ? new Promise((res) => {
+            finishFirst = res;
+          })
+        : new Promise(() => {}), // 둘째 요청은 아직 안 끝남
+    );
+    render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "볼링장" }));
+    });
+    await act(async () => {
+      finishFirst(page([place(0)]));
+    });
+    expect(screen.getByText("정보를 불러오는 중…")).toBeTruthy();
+    expect(screen.queryByText("노래방0")).toBeNull();
+  });
+
+  it("서버에 API가 아직 없으면(404) 준비 중으로 보인다", async () => {
+    const { repo } = fakeRepo(async () => {
+      throw new ApiError("요청한 경로를 찾을 수 없습니다", "RESOURCE_NOT_FOUND");
+    });
+    render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
+    expect(await screen.findByText("볼거리 탐색은 준비 중이에요")).toBeTruthy();
+    expect(screen.queryByText("요청한 경로를 찾을 수 없습니다")).toBeNull();
+  });
+
+  it("다시 찾기로 범위가 바뀌어도 고른 업종이 남는다", async () => {
+    const { repo, leisurePlaces } = fakeRepo(async () => page([place(0)]));
+    const view = render(
+      <LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />,
+    );
+    await screen.findByText("노래방0");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "당구장" }));
+    });
+    const moved: BBox = [129.17, 35.15, 129.19, 35.17];
+    await act(async () => {
+      view.rerender(
+        <LeisureExploreContent repo={repo} bbox={moved} mapBBox={moved} onSearchHere={() => {}} />,
+      );
+    });
+    expect(leisurePlaces).toHaveBeenLastCalledWith(moved, ["billiards"], 0, 10, expect.anything());
+  });
+
+  it("사진 출처 링크는 가게 이름을 붙이고, http(s)가 아니면 열지 않는다", async () => {
+    const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    const { repo } = fakeRepo(async () =>
+      page([
+        place(0, {
+          place_url: "javascript:alert(1)",
+          image: { url: "https://img/0.jpg", thumbnail_url: "https://thumb/0.jpg", source_url: "https://blog/0" },
+        }),
+      ]),
+    );
+    render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
+    fireEvent.click(await screen.findByLabelText("노래방0 사진 출처"));
+    expect(openURL).toHaveBeenCalledWith("https://blog/0");
+    openURL.mockClear();
+    fireEvent.click(screen.getByLabelText(/노래방0, 코인노래방/));
+    expect(openURL).not.toHaveBeenCalled();
   });
 });

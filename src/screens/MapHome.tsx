@@ -16,6 +16,7 @@ import type { UserLocation } from "../map/userLocation";
 import { HAS_KAKAO } from "../map/kakaoRuntime";
 import { RoadviewModal } from "../roadview/RoadviewModal";
 import type { Repository } from "../api/repository";
+import { LEISURE_API } from "../api/repository";
 import type {
   Auction,
   BBox,
@@ -1134,6 +1135,8 @@ export function MapHome({
           (l) => l !== "other" || schoolList.some((x) => x.level === "other"),
         )
       : null;
+  // 볼거리 탐색은 샘플 모드이거나 서버 API를 켰을 때(EXPO_PUBLIC_LEISURE_API=on)만 버튼을 보인다
+  const leisureReady = repo.mode === "sample" || LEISURE_API;
   // 볼거리 탐색: 지금 지도 화면 안을 찾는다. 너무 넓으면 확대하라고 알린다
   const exploreLeisure = () => {
     if (tooWide(camera.bbox)) {
@@ -1161,7 +1164,8 @@ export function MapHome({
                 : selected.kind === "land"
                 ? `land:${selected.lat},${selected.lng}`
                 : selected.kind === "leisure"
-                ? `leisure:${selected.bbox.join(",")}`
+                ? // 다시 찾아도 같은 시트를 쓴다(고른 업종 칩이 그대로 남게)
+                  "leisure"
                 : `region:${selected.marker.region_code}`
       }
       stage={desktop ? "full" : stage}
@@ -1741,15 +1745,19 @@ export function MapHome({
                 active={redevelopments}
                 onPress={() => onRedevelopments?.(!redevelopments)}
               />
-              <View style={s.rule} />
-              <RailBtn
-                icon="leisure"
-                label="볼거리"
-                active={selected?.kind === "leisure"}
-                onPress={() =>
-                  selected?.kind === "leisure" ? close() : exploreLeisure()
-                }
-              />
+              {leisureReady && (
+                <>
+                  <View style={s.rule} />
+                  <RailBtn
+                    icon="leisure"
+                    label="볼거리"
+                    active={selected?.kind === "leisure"}
+                    onPress={() =>
+                      selected?.kind === "leisure" ? close() : exploreLeisure()
+                    }
+                  />
+                </>
+              )}
             </View>
             <View style={float}>
               <IconBtn

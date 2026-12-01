@@ -1028,7 +1028,7 @@ export function sampleLeisurePlaces(
     SAMPLE_PLACE_NAMES[kind].map((name, i) => {
       const h = seeded(`${kind}${i}`, 7);
       const lat = minLat + ((h % 1000) / 1000) * (maxLat - minLat);
-      const lng = minLng + (((h >> 10) % 1000) / 1000) * (maxLng - minLng);
+      const lng = minLng + (((h >>> 10) % 1000) / 1000) * (maxLng - minLng);
       return {
         id: `sample-${kind}-${i}`,
         kind,

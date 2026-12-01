@@ -54,7 +54,15 @@ export function shortAddress(address: string): string {
   return address.replace(/^부산(광역시)?\s+/, "");
 }
 
-// 목록 제목 줄. capped면 "45곳 이상"처럼 더 있을 수 있다고 쓴다
+// 목록 제목 줄. capped면 "30곳 이상"처럼 그 수보다 더 있을 수 있다고 쓴다(거르기 전 검색이 45개를 넘었다는 뜻)
 export function totalLabel(total: number, capped: boolean): string {
   return capped ? `${total}곳 이상` : `${total}곳`;
+}
+
+// 받침에 따라 조사를 붙인다. josa("PC방", "이", "가") → "PC방이", josa("방탈출카페", "은", "는") → "방탈출카페는"
+// 한글이 아닌 글자로 끝나면 받침이 없는 것으로 본다
+export function josa(word: string, withFinal: string, withoutFinal: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  const final = code >= 0 && code <= 11171 && code % 28 !== 0;
+  return `${word}${final ? withFinal : withoutFinal}`;
 }

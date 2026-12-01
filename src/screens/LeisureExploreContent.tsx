@@ -6,6 +6,7 @@ import { Btn, Chip, Icon, StateCard, T, s } from "../components/ui";
 import { LEISURE_LABEL } from "../state/compare";
 import {
   LEISURE_PAGE,
+  josa,
   LEISURE_WASH,
   bboxCenter,
   distanceLabel,
@@ -24,15 +25,9 @@ type Found = {
   meta?: Meta;
 };
 
-// "PC방이", "보드게임카페가": 받침이 있으면 이, 없으면 가
-function withSubject(word: string): string {
-  const code = word.charCodeAt(word.length - 1) - 0xac00;
-  const batchim = code >= 0 && code <= 11171 && code % 28 !== 0;
-  return `${word}${batchim ? "이" : "가"}`;
-}
-
+// 앱이 여는 링크는 웹(http·https)과 전화(tel)만. 서버가 걸러 주지만 한 번 더 본다
 const open = (url: string | null | undefined) => {
-  if (url) void Linking.openURL(url).catch(() => {});
+  if (url && /^(https?:|tel:)/i.test(url)) void Linking.openURL(url).catch(() => {});
 };
 
 // 볼거리 탐색: 지도에 보이는 범위 안 놀거리를 사진 카드로, 화면 가운데에서 가까운 순으로 보여 준다
@@ -53,6 +48,8 @@ export function LeisureExploreContent({
   const [found, setFound] = useState<Found | null>(null);
   const [loading, setLoading] = useState(true);
   const [more, setMore] = useState(false);
+  // "더 보기"가 실패했을 때 버튼 위에 보이는 안내. 버튼을 다시 누르면 다시 부른다
+  const [moreError, setMoreError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // 실제 API 모드에서 LEISURE_API가 꺼져 있으면 null이 온다
   const [notReady, setNotReady] = useState(false);
@@ -60,23 +57,32 @@ export function LeisureExploreContent({
   const pending = useRef<AbortController | null>(null);
   const center = bboxCenter(bbox);
 
+  // 새 요청을 시작하면 이전 요청을 취소한다. 응답·로딩 끄기는 지금 요청일 때만 반영한다
   const fetchPage = (offset: number) => {
     pending.current?.abort();
     const ctrl = new AbortController();
     pending.current = ctrl;
-    return repo
-      .leisurePlaces(bbox, kind ? [kind] : [], offset, LEISURE_PAGE, ctrl.signal)
-      .then((r) => (ctrl.signal.aborted ? undefined : r));
+    const current = () => pending.current === ctrl && !ctrl.signal.aborted;
+    const request = repo.leisurePlaces(
+      bbox,
+      kind ? [kind] : [],
+      offset,
+      LEISURE_PAGE,
+      ctrl.signal,
+    );
+    return { request, current };
   };
 
   useEffect(() => {
     setLoading(true);
     setError(null);
+    setMoreError(null);
     setNotReady(false);
     setFound(null);
-    fetchPage(0)
+    const { request, current } = fetchPage(0);
+    request
       .then((r) => {
-        if (r === undefined) return;
+        if (!current()) return;
         if (r === null) return setNotReady(true);
         if (r.data.unavailable_reason)
           return setError("볼거리를 불러오지 못했어요");
@@ -89,18 +95,28 @@ export function LeisureExploreContent({
         });
       })
       .catch((e) => {
-        if (e?.name !== "AbortError") setError(e?.message ?? "볼거리를 불러오지 못했어요");
+        if (!current()) return;
+        // 플래그를 켰는데 서버에 아직 API가 없으면(404) 오류 대신 준비 중으로 보인다
+        if (e?.code === "RESOURCE_NOT_FOUND") return setNotReady(true);
+        setError(e?.message ?? "볼거리를 불러오지 못했어요");
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (current()) setLoading(false);
+      });
     return () => pending.current?.abort();
   }, [repo, bbox.join(","), kind, retry]);
 
   const loadMore = () => {
     if (!found || more) return;
     setMore(true);
-    fetchPage(found.items.length)
+    setMoreError(null);
+    const { request, current } = fetchPage(found.items.length);
+    request
       .then((r) => {
-        if (!r) return;
+        if (!current() || !r) return;
+        // 둘째 쪽에서 카카오가 전부 실패하면 total이 0으로 오므로 지금 목록을 그대로 둔다
+        if (r.data.unavailable_reason)
+          return setMoreError("더 불러오지 못했어요. 다시 눌러 주세요");
         setFound((f) =>
           f
             ? {
@@ -110,12 +126,19 @@ export function LeisureExploreContent({
                   ...r.data.items.filter((p) => !f.items.some((x) => x.id === p.id)),
                 ],
                 total: r.data.total,
+                capped: f.capped || r.data.capped.length > 0,
+                // 못 받은 업종은 가장 최근 응답 기준(둘째 쪽에서 받았으면 안내를 지운다)
+                missing: r.data.unavailable_kinds,
               }
             : f,
         );
       })
-      .catch(() => {})
-      .finally(() => setMore(false));
+      .catch((e) => {
+        if (current()) setMoreError(e?.message ?? "더 불러오지 못했어요. 다시 눌러 주세요");
+      })
+      .finally(() => {
+        if (current()) setMore(false);
+      });
   };
 
   const source = found?.meta?.source_attribution;
@@ -166,7 +189,7 @@ export function LeisureExploreContent({
         <StateCard
           empty={
             kind
-              ? `이 지역엔 ${withSubject(leisureLabel(kind))} 없어요`
+              ? `이 지역엔 ${josa(leisureLabel(kind), "이", "가")} 없어요`
               : "이 지역엔 볼거리가 없어요"
           }
         />
@@ -175,6 +198,11 @@ export function LeisureExploreContent({
           {found.items.map((p) => (
             <PlaceCard key={p.id} p={p} distance={distanceLabel(p, center)} />
           ))}
+          {moreError && (
+            <T size={14} color={C.brown}>
+              {moreError}
+            </T>
+          )}
           {hasMore && (
             <Btn secondary onPress={loadMore} disabled={more}>
               {more ? "불러오는 중…" : "더 보기"}
@@ -184,7 +212,7 @@ export function LeisureExploreContent({
       ) : null}
       {found && found.missing.length > 0 && (
         <T size={13} color={C.brown} style={{ marginTop: 12 }}>
-          {`${found.missing.map(leisureLabel).join("·")}은 불러오지 못했어요`}
+          {`${josa(found.missing.map(leisureLabel).join("·"), "은", "는")} 불러오지 못했어요`}
         </T>
       )}
       <T size={13} color={C.muted} style={{ marginTop: 12 }}>
@@ -292,6 +320,7 @@ function PlaceCard({ p, distance }: { p: LeisurePlace; distance: string }) {
         {photo?.source_url ? (
           <Pressable
             accessibilityRole="link"
+            accessibilityLabel={`${p.name} 사진 출처`}
             onPress={() => open(photo.source_url)}
           >
             <T size={13} color={C.muted} style={{ textDecorationLine: "underline" }}>
