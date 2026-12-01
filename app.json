@@ -17,7 +17,8 @@
     },
     "web": {
       "name": "가지가지 · 부산 실거래가 지도",
-      "bundler": "metro"
+      "bundler": "metro",
+      "favicon": "./assets/brand/icon.png"
     },
     "plugins": [
       [
