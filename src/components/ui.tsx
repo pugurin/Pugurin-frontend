@@ -44,6 +44,14 @@ import {
   Construction,
   Briefcase,
   ArrowUpDown,
+  Ticket,
+  Monitor,
+  Mic,
+  Dices,
+  KeyRound,
+  CircleDot,
+  Target,
+  Phone,
   type LucideIcon,
 } from "lucide-react-native";
 import { C, FONT, LINE } from "../theme/tokens";
@@ -82,6 +90,14 @@ export const ICONS = {
   redev: Construction,
   work: Briefcase,
   swap: ArrowUpDown,
+  leisure: Ticket,
+  pc_room: Monitor,
+  karaoke: Mic,
+  board_game: Dices,
+  escape_room: KeyRound,
+  billiards: CircleDot,
+  bowling: Target,
+  phone: Phone,
 };
 export type IconName = keyof typeof ICONS;
 export function Icon({

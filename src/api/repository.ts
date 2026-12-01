@@ -28,6 +28,8 @@ import type {
   MarkerData,
   Leisure,
   LeisureKind,
+  LeisurePlace,
+  LeisurePlaces,
   Nearby,
   NearbyAcademies,
   NearbyHospitals,
@@ -570,6 +572,28 @@ export class Repository {
       signal,
     );
   }
+  // 지도 화면 안 놀거리 목록(볼거리 탐색). LEISURE_API가 꺼져 있으면 실제 모드는 null(준비 중)이다
+  leisurePlaces(
+    bbox: BBox,
+    kinds: LeisureKind[],
+    offset: number,
+    limit: number,
+    signal?: AbortSignal,
+  ): Promise<Envelope<LeisurePlaces> | null> {
+    if (this.mode === "sample")
+      return Promise.resolve({
+        data: sampleLeisurePlaces(bbox, kinds, offset, limit),
+        meta: { ...SCHOOL_META, source_attribution: "샘플 데이터" },
+      });
+    if (!LEISURE_API) return Promise.resolve(null);
+    const q = new URLSearchParams({
+      bbox: bbox.join(","),
+      offset: String(offset),
+      limit: String(limit),
+    });
+    if (kinds.length) q.set("kind", kinds.join(","));
+    return this.client.get<LeisurePlaces>(`/leisure/places?${q}`, signal);
+  }
   // 단지 주변 학교. 샘플 모드는 서버처럼 직선거리 3km 안에서 학교급별 가까운 3곳을 고른다
   nearby(complexId: string, signal?: AbortSignal): Promise<Envelope<Nearby>> {
     if (this.mode === "sample") {
@@ -977,6 +1001,56 @@ function sampleLeisure(id: string): Leisure {
       LEISURE_KINDS.map((k, i) => [k, seeded(id, 10 + i) % max[k]]),
     ) as Leisure["counts"],
     capped: [],
+    unavailable_reason: null,
+  };
+}
+
+// 샘플 놀거리 목록: 화면 범위 안에 업종마다 몇 곳씩 고정된 자리에 둔다. 사진은 없다(업종 그림으로 보인다)
+const SAMPLE_PLACE_NAMES: Record<LeisureKind, string[]> = {
+  pc_room: ["레벨업 PC방", "스타 PC방", "게임존 PC카페"],
+  karaoke: ["루나 코인노래방", "하모니 노래연습장", "별빛 노래방"],
+  board_game: ["다이스 보드게임카페"],
+  escape_room: ["미스터리룸 방탈출", "넥스트도어 방탈출"],
+  billiards: ["큐 당구클럽", "포켓 당구장"],
+  bowling: ["스트라이크 볼링센터"],
+};
+export function sampleLeisurePlaces(
+  bbox: BBox,
+  kinds: LeisureKind[],
+  offset: number,
+  limit: number,
+): LeisurePlaces {
+  const [minLng, minLat, maxLng, maxLat] = bbox;
+  const cLat = (minLat + maxLat) / 2;
+  const cLng = (minLng + maxLng) / 2;
+  const wanted = kinds.length ? kinds : LEISURE_KINDS;
+  const all: LeisurePlace[] = wanted.flatMap((kind) =>
+    SAMPLE_PLACE_NAMES[kind].map((name, i) => {
+      const h = seeded(`${kind}${i}`, 7);
+      const lat = minLat + ((h % 1000) / 1000) * (maxLat - minLat);
+      const lng = minLng + (((h >>> 10) % 1000) / 1000) * (maxLng - minLng);
+      return {
+        id: `sample-${kind}-${i}`,
+        kind,
+        name,
+        category: name.split(" ").slice(-1)[0],
+        address: "부산 해운대구 샘플로 1",
+        phone: null,
+        lat,
+        lng,
+        place_url: null,
+        image: null,
+      };
+    }),
+  );
+  const d = (p: LeisurePlace) => (p.lat - cLat) ** 2 + ((p.lng - cLng) * 0.82) ** 2;
+  all.sort((a, b) => d(a) - d(b));
+  return {
+    items: all.slice(offset, offset + limit),
+    total: all.length,
+    offset,
+    capped: [],
+    unavailable_kinds: [],
     unavailable_reason: null,
   };
 }
