@@ -291,3 +291,27 @@ describe("리뷰 반영(#193)", () => {
     expect(openURL).not.toHaveBeenCalled();
   });
 });
+
+describe("재리뷰 반영(#193)", () => {
+  it("더 보기를 불러오는 중에 업종을 바꿔도 더 보기 버튼이 막히지 않는다", async () => {
+    const { repo } = fakeRepo((_b, kinds, offset) =>
+      offset > 0
+        ? new Promise(() => {}) // 더 보기 응답은 오지 않은 채 취소된다
+        : Promise.resolve(
+            kinds.length ? page([place(2)], 5) : page([place(0)], 5),
+          ),
+    );
+    render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
+    await screen.findByText("노래방0");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    });
+    expect(screen.getByRole("button", { name: "불러오는 중…" })).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "노래방" }));
+    });
+    expect(await screen.findByText("노래방2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "더 보기" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "불러오는 중…" })).toBeNull();
+  });
+});

@@ -76,6 +76,8 @@ export function LeisureExploreContent({
   useEffect(() => {
     setLoading(true);
     setError(null);
+    // 진행 중이던 "더 보기"는 아래 fetchPage(0)이 취소하고, 취소된 요청은 more를 되돌리지 않으므로 여기서 푼다
+    setMore(false);
     setMoreError(null);
     setNotReady(false);
     setFound(null);
