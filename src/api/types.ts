@@ -565,5 +565,12 @@ export type InterestReportPayload = {
 export type InterestReport = AppNotification & {
   payload: InterestReportPayload;
 };
-// 주간 리포트 받기 설정(GET·PUT /notifications/settings). 기본 true
-export type ReportSetting = { weekly_report: boolean };
+// 주간 리포트 받기 설정(GET·PUT /notifications/settings). 기본 true.
+// 이메일 칸: email_available이 false면(메일 발송 꺼짐·샘플) 숨긴다.
+// email은 인증을 마친 주소, pending_email은 코드를 보내고 기다리는 새 주소
+export type ReportSetting = {
+  weekly_report: boolean;
+  email_available?: boolean;
+  email?: { address: string; verified: boolean } | null;
+  pending_email?: string | null;
+};
