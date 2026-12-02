@@ -197,9 +197,7 @@ export default function App() {
   const [mode, setMode] = useState<Mode>(
     process.env.EXPO_PUBLIC_DATA_MODE === "sample" ? "sample" : "api",
   );
-  const [tab, setTab] = useState<"map" | "glossary" | "rent" | "more">(
-    "map",
-  );
+  const [tab, setTab] = useState<"map" | "glossary" | "rent" | "more">("map");
   const [route, setRoute] = useState<Route | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   // 지도 경매 탭
@@ -634,7 +632,8 @@ export default function App() {
     setRoute({ kind: "notifications" });
     setLoginAsk({
       title: "리포트는 로그인하면 볼 수 있어요",
-      message: "로그인하면 메일로 받은 관심 단지 리포트를 바로 열어 볼 수 있어요.",
+      message:
+        "로그인하면 메일로 받은 관심 단지 리포트를 바로 열어 볼 수 있어요.",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingReport, session, sessionChecked, route]);

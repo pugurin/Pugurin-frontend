@@ -21,6 +21,7 @@ import {
   type WhatIfOption,
   card,
   man,
+  manOne,
   useDelayed,
   useGrow,
 } from "./calcKit";
@@ -173,16 +174,16 @@ function FillCard({
     const n = jeonseFill(deposit, cash + CASH_STEP, rate)!;
     ifs.push({
       label: `내 돈 ${man(CASH_STEP)}만 원 더 있으면`,
-      result: `이자 ${man(n.monthly)}만`,
-      change: `매달 ${man(r.monthly - n.monthly)}만 원 줄어요`,
+      result: `이자 ${manOne(n.monthly)}만`,
+      change: `매달 ${manOne(r.monthly - n.monthly)}만 원 줄어요`,
       onPress: () => onCash(cash + CASH_STEP),
     });
     if (deposit > DEPOSIT_STEP) {
       const d = jeonseFill(deposit - DEPOSIT_STEP, cash, rate)!;
       ifs.push({
         label: `보증금 ${man(DEPOSIT_STEP)}만 원 낮은 집이면`,
-        result: `이자 ${man(d.monthly)}만`,
-        change: `매달 ${man(r.monthly - d.monthly)}만 원 줄어요`,
+        result: `이자 ${manOne(d.monthly)}만`,
+        change: `매달 ${manOne(r.monthly - d.monthly)}만 원 줄어요`,
         onPress: () => onDeposit(deposit - DEPOSIT_STEP),
       });
     }
@@ -222,7 +223,7 @@ function FillCard({
           <>
             <Row label="매달 이자">
               <T size={14} bold>
-                {man(r.monthly)}만 원
+                {manOne(r.monthly)}만 원
               </T>
             </Row>
             <View

@@ -55,7 +55,7 @@ type Cost = {
 };
 
 // "내 집 계산"의 월세 부담. 접기·전환은 HomeCalc가 맡는다.
-// 시급 탭: 최저임금으로 월세를 모으려면 며칠 일해야 하는지 30일 링으로.
+// 시급 탭: 최저임금으로 월세를 모으려면 며칠 일해야 하는지 한 달 근무일 22일 링으로.
 // 월급 탭: 세후 월급 중 월세 몫을 파이로. 시안 docs/design/rent-ratio/layouts.html
 // base: 월세 칸에 미리 넣을 값(원)과 그 출처 문구. 없으면 사용자가 직접 넣는다
 export type RentBase = { rent: number; label: string } | null;
@@ -301,13 +301,25 @@ function HourCard({
   return (
     <Appear>
       <View style={card} accessibilityLabel="시급으로 본 월세 부담">
-        <T size={17} bold>
-          하루 {HOURS_PER_DAY}시간씩{" "}
-          {r.overMonth ? `${DAYS_PER_MONTH}일 넘게` : `${r.days}일`} 일하면
-        </T>
-        <T size={17} bold>
-          {`한 달 ${word}가 모여요`}
-        </T>
+        {r.overMonth ? (
+          <>
+            <T size={17} bold>
+              {`한 달 근무일 ${DAYS_PER_MONTH}일을 다 일해도`}
+            </T>
+            <T size={17} bold color={C.rise}>
+              {`${word}가 모자라요`}
+            </T>
+          </>
+        ) : (
+          <>
+            <T size={17} bold>
+              하루 {HOURS_PER_DAY}시간씩 {r.days}일 일하면
+            </T>
+            <T size={17} bold>
+              {`한 달 ${word}가 모여요`}
+            </T>
+          </>
+        )}
         <DayRing days={r.days} />
         <Row label="필요한 근무 시간">
           <T size={14} bold>
@@ -328,7 +340,7 @@ function HourCard({
 const pol = (cx: number, cy: number, r: number, a: number) =>
   [cx + r * Math.cos(a), cy + r * Math.sin(a)] as const;
 
-// 30일 링. 월세 몫만큼 동그라미를 아래에서 위로 남색으로 채운다
+// 한 달 근무일 링. 월세 몫만큼 동그라미를 아래에서 위로 남색으로 채운다
 function DayRing({ days }: { days: number }) {
   const id = useId().replace(/[^a-zA-Z0-9]/g, "");
   // 하루씩 차오르는 애니메이션. 가운데 숫자도 0부터 같이 올라간다
@@ -345,7 +357,7 @@ function DayRing({ days }: { days: number }) {
         width={230}
         height={230}
         viewBox="0 0 200 200"
-        accessibilityLabel={`한 달 30일 중 ${days}일`}
+        accessibilityLabel={`한 달 근무일 ${DAYS_PER_MONTH}일 중 ${days}일`}
       >
         <Defs>
           {dots.map((d) => (
@@ -400,7 +412,7 @@ function DayRing({ days }: { days: number }) {
           textAnchor="middle"
           fontFamily={FONT}
         >
-          30일 중
+          {`근무일 ${DAYS_PER_MONTH}일 중`}
         </SvgText>
         <SvgText
           x={100}
@@ -412,7 +424,7 @@ function DayRing({ days }: { days: number }) {
           fontFamily="Pretendard-Bold"
         >
           {days > DAYS_PER_MONTH && shown >= DAYS_PER_MONTH
-            ? "30일+"
+            ? `${DAYS_PER_MONTH}일+`
             : `${one(shown)}일`}
         </SvgText>
       </Svg>

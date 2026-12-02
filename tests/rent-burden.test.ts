@@ -17,7 +17,7 @@ describe("월세 부담 · 시급", () => {
     expect(r.weeks).toBe(1.8);
     expect(r.overMonth).toBe(false);
   });
-  it("한 달 30일을 넘으면 overMonth", () => {
+  it("한 달 근무일 22일을 넘으면 overMonth", () => {
     expect(hourlyBurden(3000000, MIN_WAGE)!.overMonth).toBe(true);
   });
   it("값이 없으면 null", () => {
@@ -52,5 +52,13 @@ describe("입력 읽기", () => {
     expect(parseAmount("75만", 10000)).toBe(750000);
     expect(parseAmount("10,320", 1)).toBe(10320);
     expect(parseAmount("", 1)).toBe(0);
+    // "억"을 쓰거나 음수·글자를 넣어도 엉뚱한 값이 되지 않는다
+    expect(parseAmount("2억", 10000)).toBe(200_000_000);
+    expect(parseAmount("2억 5000", 10000)).toBe(250_000_000);
+    expect(parseAmount("1.5억", 10000)).toBe(150_000_000);
+    expect(parseAmount("75만 원", 10000)).toBe(750_000);
+    expect(parseAmount("75만", 1)).toBe(750_000);
+    expect(parseAmount("-500", 10000)).toBe(0);
+    expect(parseAmount("abc", 10000)).toBe(0);
   });
 });

@@ -192,13 +192,13 @@ describe("단지 상세 월세 계산기", () => {
     expect(
       (screen.getByLabelText("전세금 (만 원)") as HTMLInputElement).value,
     ).toBe("5,000");
-    // 내 돈이 0이면 5,000만 원을 다 빌린다. 4% → 월 16.7만 → 17만
+    // 내 돈이 0이면 5,000만 원을 다 빌린다. 4% → 월 16.7만
     expect(
       await screen.findByLabelText("전세 보증금 채우기", {}, { timeout: 2000 }),
     ).toBeTruthy();
     expect(screen.getByText("5,000만 원")).toBeTruthy();
     expect(screen.getByText("빌려야 해요")).toBeTruthy();
-    expect(screen.getByText("17만 원")).toBeTruthy();
+    expect(screen.getByText("16.7만 원")).toBeTruthy();
     expect(screen.getByText("100%")).toBeTruthy();
     // 월세 부담의 시급 링은 나오지 않는다
     expect(screen.queryByLabelText("시급으로 본 월세 부담")).toBeNull();

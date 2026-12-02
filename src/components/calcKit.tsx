@@ -17,6 +17,8 @@ export const MAN = 10000;
 export const man = (won: number) =>
   Math.round(won / MAN).toLocaleString("ko-KR");
 export const one = (v: number) => Math.round(v * 10) / 10;
+// 만 원을 소수 한 자리까지. 한 달 이자·비용처럼 작은 돈이 0으로 뭉개지지 않게
+export const manOne = (won: number) => one(won / MAN).toLocaleString("ko-KR");
 
 // 결과 카드. 앱의 남색 1.5px 테두리 카드
 export const card = {
@@ -192,23 +194,41 @@ export function useDelayed(key: string, active: boolean) {
 
 const GROW_MS = 700;
 
-// 0에서 1로 차오르는 값. key가 바뀌면 처음부터 다시. 동작 줄이기 설정이면 바로 1
-export function useGrow(key: unknown) {
-  const [p, setP] = useState(0);
-  const reduce = useRef(false);
+// 동작 줄이기 설정. 한 번 물어본 값을 모든 계산기가 같이 쓴다.
+// 처음 답이 오기 전에는 false로 두고, 답이 오거나 설정이 바뀌면 다시 그린다
+let reduceMotion = false;
+const listeners = new Set<(on: boolean) => void>();
+function setReduce(on: boolean) {
+  reduceMotion = on;
+  listeners.forEach((f) => f(on));
+}
+AccessibilityInfo.isReduceMotionEnabled?.()
+  .then(setReduce)
+  .catch(() => {});
+AccessibilityInfo.addEventListener?.("reduceMotionChanged", setReduce);
+
+export function useReduceMotion() {
+  const [on, setOn] = useState(reduceMotion);
   useEffect(() => {
-    let alive = true;
+    listeners.add(setOn);
+    setOn(reduceMotion);
+    // 앱을 켠 직후처럼 아직 답이 없으면 한 번 더 묻는다
     AccessibilityInfo.isReduceMotionEnabled?.()
-      .then((on) => {
-        if (alive) reduce.current = on;
-      })
+      .then(setReduce)
       .catch(() => {});
     return () => {
-      alive = false;
+      listeners.delete(setOn);
     };
   }, []);
+  return on;
+}
+
+// 0에서 1로 차오르는 값. key가 바뀌면 처음부터 다시. 동작 줄이기 설정이면 늘 1
+export function useGrow(key: unknown) {
+  const reduce = useReduceMotion();
+  const [p, setP] = useState(reduce ? 1 : 0);
   useEffect(() => {
-    if (reduce.current) return setP(1);
+    if (reduce) return setP(1);
     const raf =
       globalThis.requestAnimationFrame ??
       ((cb: (t: number) => void) => setTimeout(() => cb(Date.now()), 16));
@@ -225,20 +245,26 @@ export function useGrow(key: unknown) {
     setP(0);
     handle = raf(tick);
     return () => cancel(handle);
-  }, [key]);
-  return p;
+  }, [key, reduce]);
+  return reduce ? 1 : p;
 }
 
-// 결과 카드가 살짝 아래에서 떠오르며 나타난다
+// 결과 카드가 살짝 아래에서 떠오르며 나타난다. 동작 줄이기 설정이면 바로 보인다
 export function Appear({ children }: { children: React.ReactNode }) {
-  const v = useRef(new Animated.Value(0)).current;
+  const reduce = useReduceMotion();
+  const v = useRef(new Animated.Value(reduce ? 1 : 0)).current;
   useEffect(() => {
+    if (reduce) {
+      v.setValue(1);
+      return;
+    }
     Animated.timing(v, {
       toValue: 1,
       duration: 260,
       useNativeDriver: false,
     }).start();
-  }, [v]);
+  }, [v, reduce]);
+  if (reduce) return <View style={{ gap: 12 }}>{children}</View>;
   return (
     <Animated.View
       style={{

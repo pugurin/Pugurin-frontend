@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View } from "react-native";
 import Svg, { Rect, Text as SvgText } from "react-native-svg";
 import { C, FONT } from "../theme/tokens";
@@ -15,6 +15,7 @@ import {
   type WhatIfOption,
   card,
   man,
+  manOne,
   one,
   useDelayed,
   useGrow,
@@ -32,8 +33,6 @@ export type CompareBase = {
 
 const CASH_STEP = 10_000_000;
 const RATE_STEP = 0.5;
-// 만 원을 소수 한 자리까지. 한 달 비용 차이가 작아도 0으로 뭉개지지 않게
-const manOne = (won: number) => one(won / MAN).toLocaleString("ko-KR");
 const rate = (text: string) => {
   const n = Number(text.replace(/[^0-9.]/g, ""));
   return Number.isFinite(n) ? n : 0;
@@ -53,16 +52,28 @@ export function JeonseVsRent({
   visible?: boolean;
   wide?: boolean;
 }) {
-  const [jeonseText, setJeonse] = useState(fill(base?.jeonse));
-  const [depositText, setDeposit] = useState(fill(base?.deposit));
-  const [rentText, setRent] = useState(fill(base?.rent));
+  const [jeonseText, setJeonseText] = useState(fill(base?.jeonse));
+  const [depositText, setDepositText] = useState(fill(base?.deposit));
+  const [rentText, setRentText] = useState(fill(base?.rent));
+  // 사용자가 직접 고친 칸. 늦게 온 시세는 이 칸을 덮어쓰지 않는다
+  const touched = useRef(new Set<string>());
+  const typed = (k: string, set: (v: string) => void) => (v: string) => {
+    touched.current.add(k);
+    set(v);
+  };
+  const setJeonse = typed("jeonse", setJeonseText);
+  const setDeposit = typed("deposit", setDepositText);
+  const setRent = typed("rent", setRentText);
   const [cashText, setCash] = useState("");
   const [loanText, setLoan] = useState(String(LOAN_RATE));
   const [savingText, setSaving] = useState(String(SAVING_RATE));
+  // 시세가 오면 아직 손대지 않은 칸만 채운다. 시세가 없으면 칸을 비우지 않는다
   useEffect(() => {
-    setJeonse(fill(base?.jeonse));
-    setDeposit(fill(base?.deposit));
-    setRent(fill(base?.rent));
+    if (!base) return;
+    const t = touched.current;
+    if (!t.has("jeonse") && base.jeonse) setJeonseText(fill(base.jeonse));
+    if (!t.has("deposit") && base.deposit) setDepositText(fill(base.deposit));
+    if (!t.has("rent") && base.rent) setRentText(fill(base.rent));
   }, [base?.jeonse, base?.deposit, base?.rent]);
 
   const v = {
@@ -194,7 +205,8 @@ function CompareCard({
       ? "같아요"
       : `${x.cheaper === "rent" ? "월세" : "전세"} ${manOne(Math.abs(x.diff))}만 원 덜`;
   const ifs: WhatIfOption[] = [];
-  {
+  // 내 돈이 이미 두 보증금을 다 채우면 더 있어도 달라지지 않아 빼 둔다
+  if (v.cash < Math.max(v.jeonse, v.deposit)) {
     const n = jeonseVsRent({ ...v, cash: v.cash + CASH_STEP })!;
     ifs.push({
       label: `내 돈 ${man(CASH_STEP)}만 원 더 있으면`,

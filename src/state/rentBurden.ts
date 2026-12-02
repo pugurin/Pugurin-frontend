@@ -3,9 +3,10 @@
 // 2026년 최저임금(시간당, 원). 해마다 이 값만 바꾼다
 export const MIN_WAGE = 10320;
 export const MIN_WAGE_YEAR = 2026;
-// 하루 근무 시간과 한 달 일수. 링은 30칸이다
+// 하루 근무 시간과 한 달 근무일. 주 5일 × 약 4.3주 = 22일. 링은 22칸이다.
+// 달력 30일로 견주면 하루도 안 쉬고 일하는 셈이라 감당할 만해 보이는 문제가 있었다
 export const HOURS_PER_DAY = 8;
-export const DAYS_PER_MONTH = 30;
+export const DAYS_PER_MONTH = 22;
 export const WORK_DAYS_PER_WEEK = 5;
 // 흔히 쓰는 주거비 권장선(%)
 export const RECOMMENDED_RATIO = 30;
@@ -51,8 +52,15 @@ export function dayFill(days: number, i: number) {
   return Math.max(0, Math.min(1, days - i));
 }
 
-// "75", "75만", "1,200,000" 같은 입력을 원으로. 만 원 단위 입력이면 unit=10000
+// "75", "75만", "2억", "2억 5000", "1,200,000" 같은 입력을 원으로. 만 원 칸이면 unit=10000.
+// "억"·"만"이 붙으면 그 단위를 따르고, "억" 뒤 숫자는 만 원으로 본다. 음수·알아볼 수 없는 글자는 0
 export function parseAmount(text: string, unit: 1 | 10000): number {
-  const n = Number(text.replace(/[^0-9.]/g, ""));
-  return Number.isFinite(n) && n > 0 ? Math.round(n * unit) : 0;
+  const t = text.replace(/[,\s]/g, "").replace(/원$/, "");
+  if (!t) return 0;
+  const m = t.match(/^(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(만)?)?$/);
+  if (!m || (m[1] == null && m[2] == null)) return 0;
+  let won = 0;
+  if (m[1] != null) won += Number(m[1]) * 1e8;
+  if (m[2] != null) won += Number(m[2]) * (m[3] || m[1] != null ? 1e4 : unit);
+  return Number.isFinite(won) && won > 0 ? Math.round(won) : 0;
 }

@@ -64,16 +64,23 @@ export function HomeCalc({
     if (loaded.current === compareKey) return;
     loaded.current = compareKey;
     let alive = true;
+    let done = false;
     setLoading(true);
     load
       .current()
-      .then((v) => alive && setCompare(v))
-      .catch(() => alive && setCompare(null))
+      .then((v) => {
+        done = true;
+        if (alive) setCompare(v);
+      })
+      .catch(() => {
+        // 실패해도 이미 채운 값은 그대로 둔다. 다음에 이 칸을 열 때 다시 부른다
+        if (alive && loaded.current === compareKey) loaded.current = null;
+      })
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
-      // 끝나기 전에 닫거나 바꾸면 다음에 다시 부른다
-      if (loaded.current === compareKey) loaded.current = null;
+      // 끝나기 전에 닫거나 바꾸면 다음에 다시 부른다. 끝난 요청은 다시 부르지 않는다
+      if (!done && loaded.current === compareKey) loaded.current = null;
     };
   }, [open, tab, compareKey]);
 
