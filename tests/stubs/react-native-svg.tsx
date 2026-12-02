@@ -2,7 +2,13 @@ import React from "react";
 // 테스트에서 react-native-svg 대신 쓰는 svg 요소
 export default function Svg({ accessibilityLabel, children, ...p }: any) {
   return (
-    <svg role="img" aria-label={accessibilityLabel} width={p.width} height={p.height} viewBox={p.viewBox}>
+    <svg
+      role="img"
+      aria-label={accessibilityLabel}
+      width={p.width}
+      height={p.height}
+      viewBox={p.viewBox}
+    >
       {children}
     </svg>
   );
@@ -18,4 +24,10 @@ export const Rect = (p: any) => (
   <rect x={p.x} y={p.y} width={p.width} height={p.height} fill={p.fill} />
 );
 export const Polygon = (p: any) => <polygon points={p.points} />;
+export const Polyline = (p: any) => <polyline points={p.points} />;
+// 정의만 하는 요소는 자식만 그대로 그린다
+const pass = ({ children }: any) => <>{children}</>;
+export const Defs = pass;
+export const ClipPath = pass;
+export const Pattern = pass;
 export const Text = ({ children }: any) => <text>{children}</text>;

@@ -18,6 +18,7 @@ import {
   PROPERTY,
   areaLabel,
   complexPriceSummary,
+  medianDeposit,
   formatArea,
   formatPrice,
   markerLabel,
@@ -57,6 +58,7 @@ import { RoadviewModal } from "../roadview/RoadviewModal";
 import { NearbySchoolsSection } from "./NearbySchools";
 import { CommuteSection } from "./Commute";
 import { LoanCalculator } from "../components/LoanCalculator";
+import { HomeCalc, type HomeBase, type RentBase } from "../components/HomeCalc";
 import { latestSale } from "../state/loan";
 
 // 대출 계산기 기본 매매가를 찾는 기간. 지도 기간 필터와 따로 둔다
@@ -464,7 +466,8 @@ export function ComplexContent({
   const [sales, setSales] = useState<Transaction[]>([]);
   useEffect(() => {
     setSales([]);
-    if (stage !== "full") return;
+    // 월세로 볼 때는 대출 계산기가 없어 매매 거래가 필요 없다
+    if (stage !== "full" || filters.deal_type === "monthly") return;
     const abort = new AbortController();
     repo
       .transactions(
@@ -482,7 +485,7 @@ export function ComplexContent({
       })
       .catch(() => {});
     return () => abort.abort();
-  }, [id, repo, filters.property_type, stage]);
+  }, [id, repo, filters.property_type, filters.deal_type, stage]);
   // 이 단지의 진행 중 경매. 오류는 카드만 숨기고 단지 시트는 막지 않는다
   useEffect(() => {
     setAuctions([]);
@@ -542,6 +545,80 @@ export function ComplexContent({
   const priceSummary = areaStats
     ? complexPriceSummary(areaStats, filters.deal_type, a?.exclusive_area_m2)
     : null;
+  // 월세 부담의 기본 월세. 평형 월세 중위값이 없으면 최근 1년 평균 월세를 쓴다
+  const rentBase = (): RentBase => {
+    const median = selectedStats?.median_monthly_rent;
+    if (median)
+      return {
+        rent: median,
+        label: `이 평형 최근 ${TREND_MONTHS / 12}년 월세 중위값`,
+      };
+    const avg =
+      a && recent
+        ? areaAverage(recent, a.exclusive_area_m2, since)?.monthly_rent
+        : null;
+    return avg ? { rent: avg, label: "이 평형 최근 1년 평균 월세" } : null;
+  };
+  // "내 집 계산"에 미리 넣을 이 단지 값. 월세 부담은 월세로 볼 때만, 보증금은 지금 보는 거래의 중위값
+  const yearsLabel = `이 평형 최근 ${TREND_MONTHS / 12}년`;
+  const homeBase = (): HomeBase => {
+    const deal = filters.deal_type;
+    const median = medianDeposit(selectedStats, a?.exclusive_area_m2);
+    const pick = (st: typeof stats) =>
+      (st?.area_types?.length
+        ? st.area_types.find(
+            (v) => v.exclusive_area_m2 === a?.exclusive_area_m2,
+          )
+        : st) ?? null;
+    // 월세 매물은 월세 부담 · 보증금 모으기 두 칸만. 전세와 비교하는 칸은 전세 매물에서만
+    if (deal === "monthly")
+      return {
+        rent: rentBase(),
+        deposit: median
+          ? { amount: median, label: `${yearsLabel} 월세 보증금 중위값` }
+          : null,
+        tabs: ["rent", "save"],
+      };
+    return {
+      rent: null,
+      jeonse: median
+        ? { deposit: median, label: `${yearsLabel} 전세 보증금 중위값` }
+        : null,
+      tabs: ["jeonse", "compare", "save"],
+      deposit: median
+        ? {
+            amount: median,
+            label: `${yearsLabel} 전세 보증금 중위값`,
+          }
+        : null,
+      // 통계가 늦게 오면 다시 부르도록 키에 넣는다
+      compareKey: `${id}|${a?.exclusive_area_m2}|${deal}|${selectedStats ? 1 : 0}`,
+      // 전세 vs 월세에는 반대 거래 통계도 필요해서 펼칠 때 한 번 더 부른다
+      loadCompare: async () => {
+        const other = deal === "jeonse" ? "monthly" : "jeonse";
+        const r = await repo.stats(
+          {
+            ...filters,
+            deal_type: other,
+            property_type: complex.property_type,
+          },
+          id,
+          "complex",
+        );
+        const o = pick(r.data);
+        const j = deal === "jeonse" ? selectedStats : o;
+        const m = deal === "jeonse" ? o : selectedStats;
+        const v = {
+          jeonse: medianDeposit(j, a?.exclusive_area_m2),
+          deposit: medianDeposit(m, a?.exclusive_area_m2),
+          rent: m?.median_monthly_rent ?? null,
+        };
+        return v.jeonse || v.rent
+          ? { ...v, label: `${yearsLabel} 전세·월세 중위값` }
+          : null;
+      },
+    };
+  };
   const metric =
     filters.deal_type === "sale"
       ? "median_price_per_pyeong"
@@ -717,6 +794,10 @@ export function ComplexContent({
               </T>
             )}
           </Section>
+          {filters.deal_type !== "sale" && (
+            // 월세·전세로 볼 때는 시세 추이 밑에 "내 집 계산"을 접어 둔다
+            <HomeCalc base={homeBase()} />
+          )}
           {analysis?.comparison?.summary && (
             <T size={14} color={C.muted}>
               전체 평형 기준 · {analysis.comparison.summary}
@@ -874,7 +955,7 @@ export function ComplexContent({
               </View>
             </View>
           )}
-          {stage === "full" && (
+          {stage === "full" && filters.deal_type !== "monthly" && (
             <LoanCalculator sale={latestSale(sales, a?.exclusive_area_m2)} />
           )}
           <Pressable
