@@ -4,14 +4,18 @@ import Svg, { Circle, Line, Path, Polygon, Rect, Text } from "react-native-svg";
 import type { Repository } from "../api/repository";
 import type { ComplexInterest, Stats } from "../api/types";
 import type { Envelope } from "../api/types";
+import { SwipeDeck } from "../components/SwipeDeck";
 import { Header, T, s } from "../components/ui";
 import {
   alignTrends,
   compareCards,
+  leisureView,
+  radiusLabel,
   type CardLine,
   type CompareData,
   type Load,
 } from "../state/compare";
+import type { Leisure } from "../api/types";
 import { DEFAULT_FILTERS, formatPrice } from "../state/market";
 import { C } from "../theme/tokens";
 
@@ -21,7 +25,6 @@ const SERIES = [
   { dash: "6 4", mark: "square" },
   { dash: "2 3", mark: "triangle" },
 ] as const;
-const ORDINAL = ["①", "②", "③"];
 
 function Mark({
   kind,
@@ -289,6 +292,125 @@ function LineRow({ i, l, first }: { i: number; l: CardLine; first: boolean }) {
   );
 }
 
+// 볼거리: 단지마다 큰 카드 한 장. 옆으로 넘기거나 아래 버튼으로 바꾼다(비교 시안 C)
+function LeisureDeck({
+  names,
+  loads,
+}: {
+  names: string[];
+  loads: Load<Leisure>[];
+}) {
+  const views = loads.map((l) => (l.state === "ok" ? leisureView(l.data) : null));
+  // 업종별 막대는 비교하는 단지들 중 가장 많은 곳을 꽉 찬 길이로 둔다
+  const max = (k: number) =>
+    Math.max(1, ...views.map((v) => v?.kinds[k].count ?? 0));
+  return (
+    <SwipeDeck
+      count={names.length}
+      label={(i) => names[i]}
+      renderTab={(i, active) => (
+        <>
+          {/* 선택된 버튼은 바탕이 남색이라, 세모(③)가 묻히지 않게 밝은 바탕을 깐다 */}
+          <View
+            style={{
+              backgroundColor: active ? C.bg : "transparent",
+              borderRadius: 6,
+              padding: active ? 2 : 0,
+            }}
+          >
+            <Ord i={i} size={active ? 16 : 18} />
+          </View>
+          <T size={13} bold color={active ? C.bg : C.ink} numberOfLines={1}>
+            {names[i]}
+          </T>
+        </>
+      )}
+      renderCard={(i) => {
+        const l = loads[i];
+        const v = views[i];
+        const msg =
+          l.state === "loading"
+            ? "불러오는 중"
+            : l.state === "pending"
+              ? "준비 중"
+              : !v
+                ? "불러오지 못했어요"
+                : null;
+        return (
+          <View
+            style={{
+              borderWidth: 1.5,
+              borderColor: C.ink,
+              borderRadius: 14,
+              backgroundColor: C.surface,
+              padding: 14,
+              gap: 10,
+            }}
+          >
+            <View style={[s.row, { gap: 8 }]}>
+              <Ord i={i} />
+              <T size={16} bold numberOfLines={1} style={{ flex: 1 }}>
+                {names[i]}
+              </T>
+            </View>
+            {msg || !v ? (
+              <T size={14} color={C.light} style={{ paddingVertical: 16 }}>
+                {msg}
+              </T>
+            ) : (
+              <>
+                <View>
+                  <T size={12} color={C.muted}>
+                    {radiusLabel(v.radius_m)} 안 볼거리
+                  </T>
+                  <T size={24} bold>
+                    {v.totalLabel}
+                  </T>
+                </View>
+                <View style={{ gap: 8 }}>
+                  {v.kinds.map((k, j) => (
+                    <View key={k.kind} style={[s.row, { gap: 10 }]}>
+                      <T size={14} style={{ width: 92 }}>
+                        {k.label}
+                      </T>
+                      <View
+                        style={{
+                          flex: 1,
+                          height: 8,
+                          borderRadius: 4,
+                          backgroundColor: C.bg2,
+                          overflow: "hidden",
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: `${Math.round(((k.count ?? 0) / max(j)) * 100)}%`,
+                            height: "100%",
+                            borderRadius: 4,
+                            backgroundColor: C.ink,
+                          }}
+                        />
+                      </View>
+                      <T
+                        size={15}
+                        bold={k.count != null && k.count > 0}
+                        color={k.count ? C.ink : C.light}
+                        style={{ width: 36, textAlign: "right" }}
+                      >
+                        {k.value}
+                      </T>
+                    </View>
+                  ))}
+                </View>
+              </>
+            )}
+          </View>
+        );
+      }}
+    />
+  );
+}
+
 const loaded = <T,>(p: Promise<Envelope<T> | null>): Promise<Load<T>> =>
   p.then(
     (r): Load<T> => (r ? { state: "ok", data: r.data } : { state: "pending" }),
@@ -347,7 +469,7 @@ export function CompareScreen({
       ).then((v) => put(i, "stats", v));
       loaded(repo.nearby(c.id, a.signal)).then((v) => put(i, "nearby", v));
       loaded(repo.stations(c.id, a.signal)).then((v) => put(i, "stations", v));
-      loaded(repo.leisure(c.id)).then((v) => put(i, "leisure", v));
+      loaded(repo.leisure(c.id, a.signal)).then((v) => put(i, "leisure", v));
     });
     return () => a.abort();
   }, [repo, key]);
@@ -420,6 +542,13 @@ export function CompareScreen({
                 <T size={14} color={C.light} style={{ paddingVertical: 10 }}>
                   {card.pending}
                 </T>
+              ) : card.key === "leisure" ? (
+                <View style={{ marginTop: 8 }}>
+                  <LeisureDeck
+                    names={names}
+                    loads={data.map((d) => d.leisure)}
+                  />
+                </View>
               ) : (
                 card.lines.map((l, i) => (
                   <LineRow key={i} i={i} l={l} first={i === 0} />
