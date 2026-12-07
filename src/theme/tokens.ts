@@ -39,6 +39,9 @@ export const C = {
   rise: "#B5533C",
   fall: "#0B7194",
 };
+// 단지 비교 ①②③ 색. 파랑·주황·자홍은 색약이어도 서로 갈리고, 흰 글자를 얹어도 4.5:1을 넘긴다.
+// 색만으로 구분하지 않도록 모양(원·네모·세모)도 함께 쓴다
+export const COMPARE_COLORS = ["#0B7194", "#B34E00", "#A8326E"] as const;
 export const FONT = "Pretendard";
 // 옅은 테두리. 지도 위 버튼·칩처럼 손으로 누르는 것에 쓴다
 export const LINE = { borderWidth: 1, borderColor: "#D5D6DF" } as const;
