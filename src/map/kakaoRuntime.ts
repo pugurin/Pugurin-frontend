@@ -2,7 +2,7 @@
 // 앱 WebView에 문자열로 넣어야 해서 일반 JS 문자열로 둔다 (백틱과 "${"는 쓰지 않는다)
 import { USER_LOCATION_COLOR } from "./userLocation";
 import { HOSPITAL_COLOR } from "../state/hospital";
-import { SCHOOL_LEVEL } from "../state/school";
+import { SCHOOL_ZONE_COLOR } from "../state/school";
 import { SELECTION_COLOR } from "./selection";
 import { REDEVELOPMENT_COLOR } from "../state/redevelopment";
 import { C } from "../theme/tokens";
@@ -26,7 +26,7 @@ var NO_KEY = '카카오 지도 키(EXPO_PUBLIC_KAKAO_JS_KEY)가 설정되지 않
 var SELECTION_COLOR = ${JSON.stringify(SELECTION_COLOR)};
 var USER_COLOR = ${JSON.stringify(USER_LOCATION_COLOR)};
 var HOSPITAL_COLOR = ${JSON.stringify(HOSPITAL_COLOR)};
-var ZONE_COLOR = ${JSON.stringify(SCHOOL_LEVEL.elementary.color)};
+var ZONE_COLOR = ${JSON.stringify(SCHOOL_ZONE_COLOR)};
 var REDEV_ZONE_COLOR = ${JSON.stringify(REDEVELOPMENT_COLOR)};
 var INK = ${JSON.stringify(C.ink)};
 var PAPER = ${JSON.stringify(C.bg)};

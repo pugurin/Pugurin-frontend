@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  BANK_RATES,
   calcLoan,
+  termRates,
   maxLtv,
   monthlyPayment,
   snapAssets,
@@ -73,5 +75,21 @@ describe("snapAssets", () => {
     expect(snapAssets(123_456_789, 5e8)).toBe(1.2e8);
     expect(snapAssets(-5, 5e8)).toBe(0);
     expect(snapAssets(9e8, 5e8)).toBe(5e8);
+  });
+});
+
+describe("은행 금리", () => {
+  it("40·50년은 10년마다 0.1%p 더한다", () => {
+    expect(termRates(4.86)).toEqual({ 30: 4.86, 40: 4.96, 50: 5.06 });
+  });
+  it("5대 은행 평균이 맨 앞이고 5개 은행이 다 있다", () => {
+    expect(BANK_RATES[0].id).toBe("avg");
+    expect(BANK_RATES.map((b) => b.name).slice(1)).toEqual([
+      "KB국민",
+      "신한",
+      "하나",
+      "우리",
+      "NH농협",
+    ]);
   });
 });

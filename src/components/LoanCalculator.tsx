@@ -6,52 +6,62 @@ import { formatWon } from "../state/auction";
 import {
   ASSET_STEP,
   HOMES,
+  BANK_RATES,
+  BANK_RATES_ASOF,
   LOAN_TERMS,
-  SAMPLE_RATES,
+  TERM_PREMIUM,
   MIN_PRICE,
   calcLoan,
   parsePrice,
   snapAssets,
   type Homes,
   type SaleBase,
-  type LoanRates,
+  type BankRate,
   type LoanTerm,
+  termRates,
 } from "../state/loan";
 
 // 처음 슬라이더 위치. 매매가의 30%를 내 자산으로 둔다
 const DEFAULT_ASSET_RATIO = 0.3;
 
 // 단지 상세 최하단 대출 계산기 (#143).
-// regulated·rates는 백엔드가 줄 값이다. 없으면(null) 규제지역은 사용자가 고르고 금리는 예시값을 쓴다
+// regulated·banks는 백엔드가 줄 값이다. 없으면(null) 비규제지역으로 보고
+// 은행 금리는 앱에 넣어 둔 공시값(BANK_RATES)을 쓴다.
+// 부산은 2026년 12월 기준 규제지역(조정대상지역·투기과열지구)이 없다
 export function LoanCalculator({
   sale = null,
   regulated = null,
-  rates = null,
+  banks = null,
+  banksAsOf = null,
 }: {
   // 기본 매매가. 단지 상세가 매매 거래를 따로 불러와 넘긴다
   sale?: SaleBase | null;
   regulated?: boolean | null;
-  rates?: LoanRates | null;
+  // 은행별 금리. 첫 항목이 처음 고른 은행이다
+  banks?: BankRate[] | null;
+  // banks의 기준 시점 (예: "2026년 11월")
+  banksAsOf?: string | null;
 }) {
+  const bankList = banks?.length ? banks : BANK_RATES;
+  const asOf = banks?.length ? banksAsOf : BANK_RATES_ASOF;
   const defaultPrice = sale?.price ?? null;
   const [price, setPrice] = useState(defaultPrice ?? 0);
   const [priceText, setPriceText] = useState(manText(defaultPrice));
   const [assets, setAssets] = useState(initialAssets(defaultPrice ?? 0));
-  const [isRegulated, setRegulated] = useState(regulated ?? false);
   const [homes, setHomes] = useState<Homes>("none");
   const [firstTime, setFirstTime] = useState(false);
   const [years, setYears] = useState<LoanTerm>(30);
+  const [bankId, setBankId] = useState(bankList[0].id);
+  const bank = bankList.find((b) => b.id === bankId) ?? bankList[0];
   // 단지·평형을 바꾸면 매매가와 자산을 새로 맞춘다
   useEffect(() => {
     setPrice(defaultPrice ?? 0);
     setPriceText(manText(defaultPrice));
     setAssets(initialAssets(defaultPrice ?? 0));
   }, [defaultPrice]);
-  useEffect(() => {
-    if (regulated != null) setRegulated(regulated);
-  }, [regulated]);
+  const isRegulated = regulated ?? false;
 
-  const rate = (rates ?? SAMPLE_RATES)[years];
+  const rate = termRates(bank.rate)[years];
   const criteria = { regulated: isRegulated, homes, firstTime };
   const r = calcLoan({ price, assets, criteria, rate, years });
   const commitPrice = (text: string) => {
@@ -94,16 +104,14 @@ export function LoanCalculator({
 
       <View style={[s.card, { gap: 10 }]}>
         <T bold>적용 기준</T>
-        <Check
-          label="규제지역 (투기과열지구 등)"
-          checked={isRegulated}
-          onPress={() => setRegulated((v) => !v)}
-        />
-        {regulated == null && (
-          <T size={12} color={C.light}>
-            이 단지의 규제지역 정보는 준비 중이에요. 직접 골라 주세요
+        <View style={s.between}>
+          <T size={14} color={C.muted}>
+            규제지역
           </T>
-        )}
+          <T size={14} bold color={isRegulated ? C.brown : C.ink}>
+            {isRegulated ? "이곳은 규제지역입니다" : "이곳은 비규제지역입니다"}
+          </T>
+        </View>
         <View style={[s.row, { flexWrap: "wrap" }]}>
           {(Object.keys(HOMES) as Homes[]).map((h) => (
             <Chip key={h} selected={homes === h} onPress={() => setHomes(h)}>
@@ -198,12 +206,30 @@ export function LoanCalculator({
           <View style={{ gap: 8 }}>
             <View style={s.between}>
               <T size={14} color={C.muted}>
-                대출 기간
+                은행
               </T>
-              <T size={14} color={C.muted}>
-                연 {rate.toFixed(1)}%{rates ? "" : " · 예시 금리"}
+              <T size={14} bold>
+                연 {rate.toFixed(2)}%
               </T>
             </View>
+            <View style={[s.row, { flexWrap: "wrap" }]}>
+              {bankList.map((b) => (
+                <Chip key={b.id} selected={bank.id === b.id} onPress={() => setBankId(b.id)}>
+                  {b.name}
+                </Chip>
+              ))}
+            </View>
+            <T size={12} color={C.light}>
+              {asOf ? `${asOf} ` : ""}신규 대출 평균금리(은행연합회 공시)예요.
+              {` 40·50년은 10년마다 ${TERM_PREMIUM}%p 더해 어림했어요.`} 실제
+              금리는 신용·우대 조건에 따라 달라요
+            </T>
+          </View>
+
+          <View style={{ gap: 8 }}>
+            <T size={14} color={C.muted}>
+              대출 기간
+            </T>
             <View style={s.row}>
               {LOAN_TERMS.map((y) => (
                 <Chip key={y} selected={years === y} onPress={() => setYears(y)}>
@@ -222,7 +248,8 @@ export function LoanCalculator({
             </T>
             {r.loan > 0 && (
               <T size={13} color={C.light}>
-                원리금균등 · {years}년 · 총 이자 {formatWon(r.totalInterest)}원
+                원리금균등 · {bank.name} 연 {rate.toFixed(2)}% · {years}년 · 총
+                이자 {formatWon(r.totalInterest)}원
               </T>
             )}
           </View>

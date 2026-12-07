@@ -52,6 +52,7 @@ import {
   CircleDot,
   Target,
   Phone,
+  Calculator,
   type LucideIcon,
 } from "lucide-react-native";
 import { C, FONT, LINE } from "../theme/tokens";
@@ -98,6 +99,7 @@ export const ICONS = {
   billiards: CircleDot,
   bowling: Target,
   phone: Phone,
+  calc: Calculator,
 };
 export type IconName = keyof typeof ICONS;
 export function Icon({
@@ -253,7 +255,8 @@ export function Chip({
       onPress={onPress}
       style={({ pressed }) => [
         s.chip,
-        selected && { backgroundColor: color, borderColor: color },        disabled && { backgroundColor: C.bg2, borderStyle: "dashed" },
+        selected && { backgroundColor: color, borderColor: color },
+        disabled && { backgroundColor: C.bg2, borderStyle: "dashed" },
         pressed && { opacity: 0.7 },
       ]}
     >
@@ -305,12 +308,13 @@ export function Header({
   action,
 }: {
   title: string;
-  onBack: () => void;
+  // 없으면 뒤로 가기 버튼을 빼고 제목만 둔다(메뉴바 탭 화면)
+  onBack?: () => void;
   action?: React.ReactNode;
 }) {
   return (
     <View style={s.header}>
-      <IconBtn name="back" label="뒤로 가기" onPress={onBack} />
+      {onBack && <IconBtn name="back" label="뒤로 가기" onPress={onBack} />}
       <T size={21} bold style={{ flex: 1 }} accessibilityRole="header">
         {title}
       </T>

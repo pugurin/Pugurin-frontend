@@ -13,6 +13,9 @@ export const ASSIGNMENT_SOURCE = "한국교육시설안전원 학구도";
 // 학교 데이터 출처 문구
 export const SCHOOL_SOURCE = "나이스 교육정보 개방 포털";
 
+// 지도에 칠하는 통학구역(학구도) 색. 리뉴얼(#181) 전 주황으로 둔다
+export const SCHOOL_ZONE_COLOR = "#D08A00";
+
 export type SchoolShape = "circle" | "square" | "diamond";
 
 // 학교급별 표시 정의

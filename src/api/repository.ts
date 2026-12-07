@@ -100,7 +100,12 @@ const sampleNotification = (n: InterestReport): InterestReport => ({
   read_at: sampleRead.get(n.id) ?? null,
 });
 // 샘플 모드의 주간 리포트 받기 설정(앱을 켜는 동안만 유지). 서버처럼 기본은 받는다
-const sampleReportSetting: ReportSetting = { weekly_report: true };
+const sampleReportSetting: ReportSetting = {
+  weekly_report: true,
+  email_available: false,
+};
+const emailUnavailable = () =>
+  new ApiError("지금은 이메일로 받을 수 없어요", "SOURCE_UNAVAILABLE");
 // 관심 목록·알림 API는 로그인이 필요해 토큰을 붙인다
 const AUTH = { auth: true };
 const newestFirst = (m: Map<string, string>) =>
@@ -868,6 +873,26 @@ export class Repository {
     );
     // 204로 답하면 보낸 값이 저장된 것으로 본다
     return r?.data ?? { weekly_report: on };
+  }
+  // 이메일 인증 코드 보내기. 오류는 서버 코드·메시지 그대로(400·429·503)
+  async requestEmailCode(email: string): Promise<void> {
+    if (this.interestMode === "sample") throw emailUnavailable();
+    await this.client.send("POST", "/notifications/email", { email });
+  }
+  // 받은 6자리 코드로 인증. 400은 틀림(남은 횟수가 메시지에), 410은 만료·횟수 초과
+  async verifyEmailCode(code: string): Promise<ReportSetting> {
+    if (this.interestMode === "sample") throw emailUnavailable();
+    const r = await this.client.send<ReportSetting>(
+      "POST",
+      "/notifications/email/verify",
+      { code },
+    );
+    return r!.data;
+  }
+  // 이메일로 받기 끄기(주소 삭제)
+  async removeEmail(): Promise<void> {
+    if (this.interestMode === "sample") throw emailUnavailable();
+    await this.client.send("DELETE", "/notifications/email");
   }
   // 검색 결과·필지 마커처럼 PNU를 이미 알 때. 응답 형태는 parcelLookup과 같다
   parcel(pnu: string, signal?: AbortSignal) {
