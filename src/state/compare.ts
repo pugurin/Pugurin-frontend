@@ -132,8 +132,35 @@ export const LEISURE_LABEL: [LeisureKind, string][] = [
   ["billiards", "당구장"],
   ["bowling", "볼링장"],
 ];
-const radiusLabel = (m: number) =>
+export const radiusLabel = (m: number) =>
   m < 1000 ? `${m}m` : `${(m / 1000).toFixed(1).replace(/\.0$/, "")}km`;
+
+export type LeisureView = {
+  radius_m: number;
+  // "28곳" 또는 "90곳 이상"(45개를 넘었거나 못 센 업종이 있을 때)
+  totalLabel: string;
+  // 업종별. value는 "9", "45+"(더 있을 수 있음), "?"(못 셈)
+  kinds: { kind: LeisureKind; label: string; count: number | null; value: string }[];
+};
+
+// 볼거리 응답을 화면에 보일 모양으로 바꾼다. 아예 못 받았으면 null
+export function leisureView(l: Leisure): LeisureView | null {
+  if (l.unavailable_reason) return null;
+  const capped = new Set(l.capped);
+  const kinds = LEISURE_LABEL.map(([kind, label]) => {
+    const count = l.counts[kind] ?? null;
+    const value =
+      count == null ? "?" : `${count}${capped.has(kind) ? "+" : ""}`;
+    return { kind, label, count, value };
+  });
+  const total = kinds.reduce((sum, k) => sum + (k.count ?? 0), 0);
+  const more = capped.size > 0 || kinds.some((k) => k.count == null);
+  return {
+    radius_m: l.radius_m,
+    totalLabel: `${total}곳${more ? " 이상" : ""}`,
+    kinds,
+  };
+}
 
 // 비교 화면의 카드들. 값은 서버가 준 그대로 옮기고 순위를 매기지 않는다
 export function compareCards(
@@ -294,18 +321,17 @@ export function compareCards(
     {
       key: "leisure",
       title: "인근 볼거리",
-      note: "1km 안 개수",
+      note: "1km 안 개수 · 카카오",
       pending: allPending(data.map((d) => d.leisure))
         ? "놀거리 정보는 준비 중이에요"
         : undefined,
       lines: data.map((d) =>
         line(d.leisure, (l) => {
-          const total = LEISURE_LABEL.reduce((s, [k]) => s + l.counts[k], 0);
+          const v = leisureView(l);
+          if (!v) return missing("불러오지 못했어요");
           return {
-            main: `${radiusLabel(l.radius_m)} 안 ${total}곳`,
-            sub: LEISURE_LABEL.map(
-              ([k, label]) => `${label} ${l.counts[k]}`,
-            ).join(" · "),
+            main: `${radiusLabel(v.radius_m)} 안 ${v.totalLabel}`,
+            sub: v.kinds.map((k) => `${k.label} ${k.value}`).join(" · "),
           };
         }),
       ),
