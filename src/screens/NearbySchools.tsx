@@ -112,7 +112,7 @@ export function NearbySchoolsSection({
     </T>
   );
   return (
-    <Section title="주변 학교">
+    <Section boxed title="주변 학교">
       {!schools ? (
         <T size={14} color={C.light}>
           주변 학교를 불러오는 중…

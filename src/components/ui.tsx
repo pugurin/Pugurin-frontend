@@ -309,13 +309,16 @@ export function Section({
   title,
   children,
   right,
+  boxed,
 }: {
   title: string;
   children: React.ReactNode;
   right?: React.ReactNode;
+  // 흰 바탕 화면에서 칸을 회백 면으로 묶는다(단지 상세처럼 칸이 이어지는 화면)
+  boxed?: boolean;
 }) {
   return (
-    <View style={{ paddingVertical: 16, gap: 12 }}>
+    <View style={boxed ? s.box : { paddingVertical: 16, gap: 12 }}>
       <View style={s.between}>
         <T bold size={18}>
           {title}
@@ -488,6 +491,21 @@ export const s = StyleSheet.create({
     backgroundColor: C.face,
     borderRadius: 12,
     padding: 12,
+  },
+  // 회백 면으로 묶은 칸. 칸 사이는 12px 띄운다
+  box: {
+    backgroundColor: C.face,
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 12,
+    gap: 12,
+  },
+  // 보류·빈 자리 표시용 점선 칸
+  dashed: {
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: C.light,
   },
   rule: { height: 1, backgroundColor: C.rule },
   screen: { flex: 1, backgroundColor: C.bg },
