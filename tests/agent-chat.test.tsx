@@ -3,7 +3,12 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { ApiError } from "../src/api/client";
 import type { AgentReply } from "../src/api/agent";
 import type { Repository } from "../src/api/repository";
-import { failureText, useAgentChat } from "../src/state/agent";
+import {
+  CONVERSATION_RESET,
+  canRetry,
+  failureText,
+  useAgentChat,
+} from "../src/state/agent";
 
 afterEach(cleanup);
 
@@ -118,6 +123,78 @@ describe("useAgentChat", () => {
     await act(async () => h.resolve({ data: reply("c1") }));
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
+  });
+});
+
+describe("useAgentChat 리뷰 반영", () => {
+  it("marks a new conversation when the server forgot the old one", async () => {
+    const ids = ["c1", "c2"];
+    const chat = vi.fn<Chat>(async () => ({ data: reply(ids.shift()!) }));
+    const { result } = renderHook(() => useAgentChat(repoOf(chat)));
+    act(() => result.current.send("해운대"));
+    await waitFor(() => expect(result.current.turns).toHaveLength(2));
+    act(() => result.current.send("첫 번째 거"));
+    await waitFor(() => expect(result.current.turns).toHaveLength(5));
+    expect(chat).toHaveBeenLastCalledWith("첫 번째 거", "c1");
+    expect(result.current.turns.map((t) => t.role)).toEqual([
+      "user",
+      "agent",
+      "user",
+      "notice",
+      "agent",
+    ]);
+    expect(result.current.turns[3]).toMatchObject({ text: CONVERSATION_RESET });
+  });
+
+  it("reset starts a new conversation", async () => {
+    const chat = vi.fn<Chat>(async () => ({ data: reply("c1") }));
+    const { result } = renderHook(() => useAgentChat(repoOf(chat)));
+    act(() => result.current.send("해운대"));
+    await waitFor(() => expect(result.current.turns).toHaveLength(2));
+    act(() => result.current.reset());
+    expect(result.current.turns).toEqual([]);
+    act(() => result.current.send("수영구"));
+    await waitFor(() => expect(result.current.turns).toHaveLength(2));
+    expect(chat).toHaveBeenLastCalledWith("수영구", null);
+    expect(result.current.turns.some((t) => t.role === "notice")).toBe(false);
+  });
+
+  it("an answer that arrives after closing is kept, not dropped", async () => {
+    const h = held();
+    const onLate = vi.fn();
+    const { result, unmount } = renderHook(() =>
+      useAgentChat(
+        repoOf(() => h.p),
+        null,
+        onLate,
+      ),
+    );
+    act(() => result.current.send("해운대"));
+    unmount();
+    await act(async () => h.resolve({ data: reply("c1", "늦은 답") }));
+    expect(onLate).toHaveBeenCalledTimes(1);
+    const kept = onLate.mock.calls[0][0];
+    expect(kept.conversationId).toBe("c1");
+    expect(kept.turns.map((t: { role: string }) => t.role)).toEqual([
+      "user",
+      "agent",
+    ]);
+  });
+
+  it("hides retry for long waits", () => {
+    const limited = (retryAfter?: number) => ({
+      failure: { reason: "rate_limited" as const, retryAfter },
+      message: "",
+    });
+    expect(canRetry(limited(40))).toBe(true);
+    expect(canRetry(limited(5 * 3600))).toBe(false);
+    expect(canRetry(limited())).toBe(false);
+    expect(canRetry({ failure: { reason: "not_ready" }, message: "" })).toBe(
+      false,
+    );
+    expect(canRetry({ failure: { reason: "unavailable" }, message: "" })).toBe(
+      true,
+    );
   });
 });
 

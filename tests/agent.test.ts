@@ -40,7 +40,11 @@ const failing = (status: number, code?: string, headers?: HeadersInit) =>
         ),
     ),
   );
-const caught = (p: Promise<unknown>) => p.then(() => null, (e) => e);
+const caught = (p: Promise<unknown>) =>
+  p.then(
+    () => null,
+    (e) => e,
+  );
 
 describe("채팅 에이전트 API", () => {
   it("posts message and conversation id", async () => {
@@ -84,7 +88,10 @@ describe("채팅 에이전트 API", () => {
         null,
       ),
     );
-    expect(agentFailure(e)).toEqual({ reason: "rate_limited", retryAfter: 120 });
+    expect(agentFailure(e)).toEqual({
+      reason: "rate_limited",
+      retryAfter: 120,
+    });
   });
 
   it("validation error is not a failure reason", async () => {
@@ -137,20 +144,41 @@ describe("채팅 에이전트 API", () => {
   it("agentFilters switches the map tab to the deal and type the AI searched", () => {
     const f = { ...DEFAULT_FILTERS, price_max: 1 };
     expect(
-      agentFilters(f, { region: "수영구", property_type: "officetel", deal_type: "monthly", price_max: null }),
-    ).toEqual({ ...DEFAULT_FILTERS, property_type: "officetel", deal_type: "monthly" });
+      agentFilters(f, {
+        region: "수영구",
+        property_type: "officetel",
+        deal_type: "monthly",
+        price_max: null,
+      }),
+    ).toEqual({
+      ...DEFAULT_FILTERS,
+      property_type: "officetel",
+      deal_type: "monthly",
+    });
   });
 
   it("agentFilters keeps the map as is when nothing differs or the search was auctions only", () => {
     expect(
-      agentFilters(DEFAULT_FILTERS, { region: "해운대구", property_type: "apartment", deal_type: "sale" }),
+      agentFilters(DEFAULT_FILTERS, {
+        region: "해운대구",
+        property_type: "apartment",
+        deal_type: "sale",
+      }),
     ).toBeNull();
     expect(
-      agentFilters(DEFAULT_FILTERS, { region: "해운대구", property_type: null, deal_type: null }),
+      agentFilters(DEFAULT_FILTERS, {
+        region: "해운대구",
+        property_type: null,
+        deal_type: null,
+      }),
     ).toBeNull();
     expect(agentFilters(DEFAULT_FILTERS, null)).toBeNull();
     expect(
-      agentFilters(DEFAULT_FILTERS, { region: "x", property_type: "castle", deal_type: "rent" }),
+      agentFilters(DEFAULT_FILTERS, {
+        region: "x",
+        property_type: "castle",
+        deal_type: "rent",
+      }),
     ).toBeNull();
   });
 });

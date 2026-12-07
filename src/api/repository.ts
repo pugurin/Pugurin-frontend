@@ -874,7 +874,8 @@ export class Repository {
       conversation_id: conversationId,
       message,
     });
-    if (!res) throw new ApiError("서버 응답을 읽을 수 없어요", "INVALID_RESPONSE");
+    if (!res)
+      throw new ApiError("서버 응답을 읽을 수 없어요", "INVALID_RESPONSE");
     return res;
   }
   // 검색 결과·필지 마커처럼 PNU를 이미 알 때. 응답 형태는 parcelLookup과 같다

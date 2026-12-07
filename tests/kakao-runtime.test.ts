@@ -694,25 +694,57 @@ describe("재개발 마커", () => {
 
 describe("AI 추천 마커", () => {
   const picks = [
-    { kind: "complex" as const, id: "c1", n: 1, lat: 35.15, lng: 129.14, name: "해운대아이파크", price: "14.5억" },
+    {
+      kind: "complex" as const,
+      id: "c1",
+      n: 1,
+      lat: 35.15,
+      lng: 129.14,
+      name: "해운대아이파크",
+      price: "14.5억",
+    },
   ];
-  const pickOverlay = () => fake.shapes.find((s) => s.map && s.options.content?.classList?.contains("pg-pick"));
+  const pickOverlay = () =>
+    fake.shapes.find(
+      (s) => s.map && s.options.content?.classList?.contains("pg-pick"),
+    );
 
   it("실거래 마커와 다른 모양(번호 원 + 남색 이름표)으로 그린다", () => {
     start("test-key", props({ markers: [], picks }));
     const el: HTMLElement = pickOverlay()!.options.content;
     expect(el.classList.contains("pg-marker")).toBe(false);
     expect(el.querySelector(".num")!.textContent).toBe("1");
-    expect(el.querySelector(".label")!.textContent).toBe("14.5억 해운대아이파크");
-    expect(el.getAttribute("aria-label")).toBe("AI 추천 1 14.5억 해운대아이파크");
+    expect(el.querySelector(".label")!.textContent).toBe(
+      "14.5억 해운대아이파크",
+    );
+    expect(el.getAttribute("aria-label")).toBe(
+      "AI 추천 1 14.5억 해운대아이파크",
+    );
+  });
+
+  it("움직임 줄이기 설정이면 퍼지는 링을 멈춘다", () => {
+    start("test-key", props({ markers: [], picks }));
+    const css = Array.from(document.querySelectorAll("style"))
+      .map((st) => st.textContent)
+      .join("");
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion:reduce\)\{\.pg-pick \.num\{animation:none\}\}/,
+    );
   });
 
   it("번호 원 가운데를 좌표에 맞춘다", () => {
-    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(150);
-    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(30);
+    const width = vi
+      .spyOn(HTMLElement.prototype, "offsetWidth", "get")
+      .mockReturnValue(150);
+    const height = vi
+      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+      .mockReturnValue(30);
     try {
       start("test-key", props({ markers: [], picks }));
-      expect(pickOverlay()!.options).toMatchObject({ xAnchor: 15 / 150, yAnchor: 0.5 });
+      expect(pickOverlay()!.options).toMatchObject({
+        xAnchor: 15 / 150,
+        yAnchor: 0.5,
+      });
     } finally {
       width.mockRestore();
       height.mockRestore();
@@ -721,8 +753,12 @@ describe("AI 추천 마커", () => {
 
   it("같은 자리 실거래 마커가 있어도 추천은 줄어들지 않고 실거래가 점이 된다", () => {
     start("test-key", props({ markers: [complex], picks }));
-    expect(pickOverlay()!.options.content.classList.contains("dot")).toBe(false);
-    const priced = fake.shapes.filter((s) => s.map && s.options.content?.classList?.contains("pg-marker"));
+    expect(pickOverlay()!.options.content.classList.contains("dot")).toBe(
+      false,
+    );
+    const priced = fake.shapes.filter(
+      (s) => s.map && s.options.content?.classList?.contains("pg-marker"),
+    );
     expect(priced).toHaveLength(1);
     expect(priced[0].options.content.classList.contains("dot")).toBe(true);
   });
@@ -730,6 +766,8 @@ describe("AI 추천 마커", () => {
   it("누르면 추천 id로 marker를 보낸다", () => {
     const { events } = start("test-key", props({ markers: [], picks }));
     (pickOverlay()!.options.content as HTMLElement).click();
-    expect(events.filter((e) => e.type === "marker")).toEqual([{ type: "marker", id: "pick:complex:c1" }]);
+    expect(events.filter((e) => e.type === "marker")).toEqual([
+      { type: "marker", id: "pick:complex:c1" },
+    ]);
   });
 });

@@ -86,9 +86,9 @@ describe("AgentChatScreen", () => {
     const p = props(new Repository("sample", new ApiClient("x", "d")));
     render(<AgentChatScreen {...p} />);
     fireEvent.click(screen.getByText("해운대 5억 이하 아파트"));
-    expect(screen.getAllByText("해운대 5억 이하 아파트").length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      screen.getAllByText("해운대 5억 이하 아파트").length,
+    ).toBeGreaterThan(0);
     expect(await screen.findByText(/샘플 응답이에요/)).toBeTruthy();
     expect(screen.queryByText("부산진구 경매 아파트")).toBeNull();
   });
@@ -137,9 +137,7 @@ describe("AgentChatScreen", () => {
   });
 
   it("hides show all when fewer than two places have coords", async () => {
-    const p = props(
-      ok(reply([COMPLEX, { ...AUCTION, lat: null, lng: null }])),
-    );
+    const p = props(ok(reply([COMPLEX, { ...AUCTION, lat: null, lng: null }])));
     render(<AgentChatScreen {...p} />);
     ask("해운대");
     await screen.findByText("해운대단지");
@@ -290,5 +288,74 @@ describe("AgentChatScreen", () => {
       btn.getAttribute("aria-disabled") === "true" ||
         btn.hasAttribute("disabled"),
     ).toBe(true);
+  });
+
+  it("closing keeps the conversation; new chat clears it", async () => {
+    const p = props(ok(reply([COMPLEX])));
+    render(<AgentChatScreen {...p} />);
+    ask("해운대");
+    await screen.findByText("찾아봤어요");
+    fireEvent.click(screen.getByLabelText("뒤로 가기"));
+    expect(p.onBack).toHaveBeenCalled();
+    expect(p.onKeep.mock.calls.at(-1)![0].turns).toHaveLength(2);
+    fireEvent.click(screen.getByText("새 대화"));
+    expect(screen.queryByText("찾아봤어요")).toBeNull();
+    expect(screen.queryByText("새 대화")).toBeNull();
+  });
+
+  it("asks not to type personal info", () => {
+    render(<AgentChatScreen {...props(ok(reply([])))} />);
+    expect(
+      screen.getByText("이름·전화번호 같은 개인정보는 적지 마세요"),
+    ).toBeTruthy();
+  });
+
+  it("monthly rent shows deposit and rent", async () => {
+    const monthly: ComplexRecommendation = {
+      ...COMPLEX,
+      latest: {
+        ...COMPLEX.latest,
+        deal_type: "monthly",
+        price: null,
+        deposit: 10000000,
+        monthly_rent: 500000,
+      },
+    };
+    render(<AgentChatScreen {...props(ok(reply([monthly])))} />);
+    ask("해운대 월세");
+    expect(await screen.findByText(/^1,000만 \/ 50만 · /)).toBeTruthy();
+  });
+
+  it("condition labels skip keys the app does not know", () => {
+    expect(
+      conditionLabels({
+        region: "해운대구",
+        build_year_min: 2015,
+        station_within_m: 500,
+        sort: "newest_build",
+        price_max: 500000000,
+      }),
+    ).toEqual(["해운대구", "5억 이하"]);
+  });
+
+  it("long rate limit hides retry", async () => {
+    const p = props(
+      api(
+        async () =>
+          new Response(
+            JSON.stringify({
+              error: {
+                code: "RATE_LIMITED",
+                message: "내일 다시 시도해 주세요",
+              },
+            }),
+            { status: 429, headers: { "Retry-After": "40000" } },
+          ),
+      ),
+    );
+    render(<AgentChatScreen {...p} />);
+    ask("해운대");
+    expect(await screen.findByText("내일 다시 시도해 주세요")).toBeTruthy();
+    expect(screen.queryByText("다시 보내기")).toBeNull();
   });
 });

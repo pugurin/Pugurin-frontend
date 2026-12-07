@@ -75,6 +75,7 @@ function addStyle() {
     '.pg-pick .num{position:relative;z-index:1;flex:none;width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:2.5px solid ' + INK + ';background:#F0A93A;color:' + INK + ';display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;animation:pg-pulse 1.8s ease-out infinite}' +
     '.pg-pick .label{margin-left:-8px;padding:5px 11px 5px 14px;border-radius:0 999px 999px 0;background:' + INK + ';color:#fff;box-shadow:0 3px 8px rgba(46,47,79,.35)}' +
     '.pg-pick .label b{color:#F0A93A;font-weight:800}' +
+    '@media (prefers-reduced-motion:reduce){.pg-pick .num{animation:none}}' +
     '@keyframes pg-pulse{0%{box-shadow:0 0 0 0 rgba(240,169,58,.65),0 3px 8px rgba(46,47,79,.35)}100%{box-shadow:0 0 0 12px rgba(240,169,58,0),0 3px 8px rgba(46,47,79,.35)}}' +
     '.pg-marker.auction:after{border-color:var(--color)}' +
     '.pg-marker.auction.sel,.pg-marker.auction.sel:after{background:var(--color);color:#fff}' +

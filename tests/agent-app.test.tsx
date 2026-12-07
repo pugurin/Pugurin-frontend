@@ -25,8 +25,16 @@ vi.mock("../src/screens/MapHome", () => ({
     <div>
       <p data-testid="focus">{JSON.stringify(props.focusAuction ?? null)}</p>
       <p data-testid="filters">{`${props.filters.property_type}/${props.filters.deal_type}`}</p>
-      <p data-testid="picks">{props.picks ? props.picks.items.map((p: any) => p.id).join(",") : "none"}</p>
-      {props.picks && <button onClick={() => props.onPick(props.picks.items[0])}>추천 고르기</button>}
+      <p data-testid="picks">
+        {props.picks
+          ? props.picks.items.map((p: any) => p.id).join(",")
+          : "none"}
+      </p>
+      {props.picks && (
+        <button onClick={() => props.onPick(props.picks.items[0])}>
+          추천 고르기
+        </button>
+      )}
       {props.picks && <button onClick={props.onClearPicks}>추천 지우기</button>}
       {props.onAgent && <button onClick={props.onAgent}>AI 추천</button>}
     </div>
@@ -36,11 +44,17 @@ vi.mock("../src/screens/AgentChatScreen", () => ({
   AgentChatScreen: (props: any) => (
     <div>
       <p>채팅 화면</p>
-      <p data-testid="initial">{props.initial ? props.initial.turns.length : "none"}</p>
+      <p data-testid="initial">
+        {props.initial ? props.initial.turns.length : "none"}
+      </p>
       <button onClick={() => props.onBack()}>뒤로</button>
       <button
         onClick={() => {
-          props.onConditions({ region: "수영구", property_type: "officetel", deal_type: "monthly" });
+          props.onConditions({
+            region: "수영구",
+            property_type: "officetel",
+            deal_type: "monthly",
+          });
           props.onShowAll([
             {
               kind: "auction",
@@ -108,12 +122,14 @@ describe("App의 AI 추천 연결", () => {
     fireEvent.click(await screen.findByText("AI 추천"));
     fireEvent.click(await screen.findByText("경매 고르기"));
     expect(screen.queryByText("채팅 화면")).toBeNull();
-    expect(JSON.parse(screen.getByTestId("focus").textContent!)).toMatchObject(
-      { id: "court:7", lat: 35.1, lng: 129.1 },
-    );
+    expect(JSON.parse(screen.getByTestId("focus").textContent!)).toMatchObject({
+      id: "court:7",
+      lat: 35.1,
+      lng: 129.1,
+    });
   });
 
-  it("reopening after a card keeps the conversation, back clears it", async () => {
+  it("keeps the conversation while the app runs, even after closing", async () => {
     process.env.EXPO_PUBLIC_DATA_MODE = "sample";
     render(<App />);
     fireEvent.click(await screen.findByText("AI 추천"));
@@ -121,9 +137,10 @@ describe("App의 AI 추천 연결", () => {
     fireEvent.click(screen.getByText("경매 고르기"));
     fireEvent.click(await screen.findByText("AI 추천"));
     expect(screen.getByTestId("initial").textContent).toBe("1");
+    // 뒤로 닫아도 지우지 않는다(지우는 건 화면의 "새 대화")
     fireEvent.click(screen.getByText("뒤로"));
     fireEvent.click(await screen.findByText("AI 추천"));
-    expect(screen.getByTestId("initial").textContent).toBe("none");
+    expect(screen.getByTestId("initial").textContent).toBe("1");
   });
 
   it("show all marks picks on the map; picking opens it; clear removes", async () => {

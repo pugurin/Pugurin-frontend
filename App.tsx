@@ -912,12 +912,9 @@ export default function App() {
       <AgentChatScreen
         repo={repo}
         initial={keptChat.current}
+        // 앱이 켜져 있는 동안 대화를 유지한다(닫았다 열어도 이어짐, 화면의 "새 대화"로 비운다)
         onKeep={(c) => (keptChat.current = c)}
-        // 뒤로 닫으면 대화를 비운다. 카드로 나갔을 때만 다시 열면 이어 보여 준다
-        onBack={() => {
-          keptChat.current = null;
-          setRoute(null);
-        }}
+        onBack={() => setRoute(null)}
         onComplex={openComplex}
         onAuction={showAuction}
         // AI가 월세 오피스텔을 찾았으면 지도도 월세·오피스텔 탭으로 바꾼다

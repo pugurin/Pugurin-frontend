@@ -19,7 +19,11 @@ vi.mock("../src/map/MapCanvas", () => ({
   default: (p: MapProps) => (
     <div>
       <p data-testid="canvas-picks">{p.picks?.length ?? 0}</p>
-      <button onClick={() => p.onEvent({ type: "marker", id: "pick:auction:court:1" })}>
+      <button
+        onClick={() =>
+          p.onEvent({ type: "marker", id: "pick:auction:court:1" })
+        }
+      >
         추천 마커 누르기
       </button>
       <p data-testid="canvas-command">{JSON.stringify(p.command ?? null)}</p>
@@ -78,10 +82,47 @@ const RECS: Recommendation[] = [
 ];
 
 describe("AI 추천 지도 표시", () => {
+  it("toPicks shows deposit and rent for monthly", () => {
+    const [pick] = toPicks([
+      {
+        ...(RECS.find((r) => r.kind === "complex") as Recommendation & {
+          kind: "complex";
+        }),
+        latest: {
+          deal_type: "monthly",
+          price: null,
+          deposit: 10000000,
+          monthly_rent: 500000,
+          exclusive_area_pyeong: 10,
+          supply_area_pyeong: null,
+          floor: 3,
+          contract_date: "2026-10-01",
+        },
+      },
+    ]);
+    expect(pick.price).toBe("1,000만 / 50만");
+  });
+
   it("toPicks numbers places and skips missing coords", () => {
     expect(toPicks(RECS)).toEqual([
-      { kind: "complex", id: "cx-1", n: 1, lat: 35.16, lng: 129.16, name: "해운대단지", price: "4.7억" },
-      { kind: "auction", id: "court:1", n: 2, lat: 35.18, lng: 129.12, name: "수영 경매", price: "최저 3.1억" },
+      {
+        kind: "complex",
+        id: "cx-1",
+        n: 1,
+        lat: 35.16,
+        lng: 129.16,
+        name: "해운대단지",
+        price: "4.7억",
+      },
+      {
+        kind: "auction",
+        id: "court:1",
+        n: 2,
+        lat: 35.18,
+        lng: 129.12,
+        name: "수영 경매",
+        price: "최저 3.1억",
+      },
     ]);
   });
 

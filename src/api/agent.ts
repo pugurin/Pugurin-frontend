@@ -72,8 +72,26 @@ export function agentFailure(e: unknown): AgentFailure | null {
 
 // 샘플 모드에서 지역이나 예산이 있다고 보는 말
 const AREA_WORDS = [
-  "해운대", "수영", "부산진", "서면", "동래", "연제", "남구", "북구", "사하",
-  "금정", "기장", "강서", "사상", "영도", "중구", "동구", "서구", "우동", "중동", "센텀",
+  "해운대",
+  "수영",
+  "부산진",
+  "서면",
+  "동래",
+  "연제",
+  "남구",
+  "북구",
+  "사하",
+  "금정",
+  "기장",
+  "강서",
+  "사상",
+  "영도",
+  "중구",
+  "동구",
+  "서구",
+  "우동",
+  "중동",
+  "센텀",
 ];
 const LAND_WORDS = ["땅", "토지"];
 
@@ -175,6 +193,13 @@ export type AgentPick = {
   name: string;
   price: string;
 };
+// 단지 카드·마커의 최근 거래 가격. 월세는 "보증금 / 월세"로 둘 다 보여 준다(지도 말풍선과 같은 모양)
+export function latestPrice(l: ComplexRecommendation["latest"]): string {
+  if (l.deal_type === "monthly")
+    return `${formatPrice(l.deposit)} / ${formatPrice(l.monthly_rent)}`;
+  return formatPrice(l.price ?? l.deposit);
+}
+
 export function toPicks(recs: Recommendation[]): AgentPick[] {
   const out: AgentPick[] = [];
   recs.forEach((r) => {
@@ -189,7 +214,7 @@ export function toPicks(recs: Recommendation[]): AgentPick[] {
             lat: r.lat,
             lng: r.lng,
             name: r.name,
-            price: formatPrice(r.latest.price ?? r.latest.deposit),
+            price: latestPrice(r.latest),
           }
         : {
             kind: "auction",

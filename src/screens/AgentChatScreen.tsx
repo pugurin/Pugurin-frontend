@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import {
   AGENT_MESSAGE_MAX,
+  latestPrice,
   type AgentReply,
   type AppliedConditions,
   type Recommendation,
@@ -19,6 +20,7 @@ import type { Repository } from "../api/repository";
 import type { BBox } from "../api/types";
 import { Btn, Chip, Header, Icon, T, s } from "../components/ui";
 import {
+  canRetry,
   failureText,
   useAgentChat,
   type AgentSnapshot,
@@ -58,11 +60,26 @@ const VALUE_LABEL: Record<string, string> = {
   jeonse: "전세",
   monthly: "월세",
 };
+// 칩으로 보여 줄 조건(이 순서로). 모르는 키는 건너뛴다(백엔드가 새 칸을 더해도 어색한 칩이 생기지 않게)
+const CONDITION_KEYS = [
+  "region",
+  "property_type",
+  "deal_type",
+  "price_min",
+  "price_max",
+  "deposit_min",
+  "deposit_max",
+  "monthly_rent_min",
+  "monthly_rent_max",
+  "exclusive_area_pyeong_min",
+  "exclusive_area_pyeong_max",
+];
 // 백엔드가 쓴 검색 조건을 칩 글자로. 켜고 끄는 값(true/false)은 보여 주지 않는다
 export function conditionLabels(c: AppliedConditions): string[] {
   if (!c) return [];
   const out: string[] = [];
-  for (const [key, v] of Object.entries(c)) {
+  for (const key of CONDITION_KEYS) {
+    const v = c[key];
     if (v == null || typeof v === "boolean") continue;
     const bound = key.endsWith("_min")
       ? " 이상"
@@ -90,13 +107,17 @@ function RecommendationCard({
 }: {
   item: Recommendation;
   onComplex: (id: string) => void;
-  onAuction: (a: { id: string; lat: number | null; lng: number | null }) => void;
+  onAuction: (a: {
+    id: string;
+    lat: number | null;
+    lng: number | null;
+  }) => void;
 }) {
   const complex = item.kind === "complex";
   const color = complex ? C.apartment : C.brown;
   const title = complex ? item.name : (item.title ?? item.address);
   const price = complex
-    ? `${formatPrice(item.latest.price ?? item.latest.deposit)} · ${item.latest.exclusive_area_pyeong}평`
+    ? `${latestPrice(item.latest)} · ${item.latest.exclusive_area_pyeong}평`
     : `최저가 ${formatPrice(item.min_price)}`;
   return (
     <Pressable
@@ -139,7 +160,13 @@ function RecommendationCard({
   );
 }
 
-function Bubble({ mine, children }: { mine?: boolean; children: React.ReactNode }) {
+function Bubble({
+  mine,
+  children,
+}: {
+  mine?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <View
       style={{
@@ -167,7 +194,11 @@ function AgentTurn({
 }: {
   reply: AgentReply;
   onComplex: (id: string) => void;
-  onAuction: (a: { id: string; lat: number | null; lng: number | null }) => void;
+  onAuction: (a: {
+    id: string;
+    lat: number | null;
+    lng: number | null;
+  }) => void;
   onShowAll: (recs: Recommendation[]) => void;
   onConditions?: (c: AppliedConditions) => void;
 }) {
@@ -257,17 +288,21 @@ export function AgentChatScreen({
   repo: Repository;
   onBack: () => void;
   onComplex: (complexId: string) => void;
-  onAuction: (a: { id: string; lat: number | null; lng: number | null }) => void;
+  onAuction: (a: {
+    id: string;
+    lat: number | null;
+    lng: number | null;
+  }) => void;
   // "지도에서 모두 보기": 추천 장소를 지도에 표시한다
   onShowAll: (recs: Recommendation[]) => void;
   // 카드·모두 보기로 나갈 때 그 답의 검색 조건(지도 탭 맞추기용)
   onConditions?: (c: AppliedConditions) => void;
   // 카드로 지도에 나갔다 돌아왔을 때 이어 보여 줄 대화
   initial?: AgentSnapshot | null;
-  // 카드·모두 보기로 나가기 직전에 지금 대화를 맡긴다
+  // 닫거나 카드·모두 보기로 나가기 직전에 지금 대화를 맡긴다(앱이 켜져 있는 동안 유지)
   onKeep?: (s: AgentSnapshot) => void;
 }) {
-  const chat = useAgentChat(repo, initial);
+  const chat = useAgentChat(repo, initial, onKeep);
   const leave =
     <A extends unknown[]>(go: (...a: A) => void) =>
     (...a: A) => {
@@ -290,7 +325,23 @@ export function AgentChatScreen({
       style={s.screen}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      <Header title="AI 추천" onBack={onBack} />
+      <Header
+        title="AI 추천"
+        onBack={leave(onBack)}
+        action={
+          chat.turns.length > 0 && (
+            <Btn
+              small
+              secondary
+              icon="reset"
+              disabled={chat.loading}
+              onPress={chat.reset}
+            >
+              새 대화
+            </Btn>
+          )
+        }
+      />
       <ScrollView
         ref={scroll}
         style={{ flex: 1 }}
@@ -310,7 +361,15 @@ export function AgentChatScreen({
           </View>
         )}
         {chat.turns.map((t) =>
-          t.role === "user" ? (
+          t.role === "notice" ? (
+            <View key={t.id} style={[s.row, { gap: 8, alignItems: "center" }]}>
+              <View style={{ flex: 1, height: 1, backgroundColor: C.rule }} />
+              <T size={12} color={C.light} style={{ flexShrink: 1 }}>
+                {t.text}
+              </T>
+              <View style={{ flex: 1, height: 1, backgroundColor: C.rule }} />
+            </View>
+          ) : t.role === "user" ? (
             <Bubble key={t.id} mine>
               <T color={C.surface}>{t.text}</T>
             </Bubble>
@@ -335,7 +394,7 @@ export function AgentChatScreen({
             <Bubble>
               <T color={C.muted}>{failureText(chat.error)}</T>
             </Bubble>
-            {chat.error.failure?.reason !== "not_ready" && (
+            {canRetry(chat.error) && (
               <Btn small secondary icon="reset" onPress={chat.retry}>
                 다시 보내기
               </Btn>
@@ -343,13 +402,25 @@ export function AgentChatScreen({
           </View>
         )}
       </ScrollView>
+      <T
+        size={12}
+        color={C.light}
+        style={{
+          paddingHorizontal: 12,
+          paddingTop: 6,
+          borderTopWidth: 1,
+          borderColor: C.rule,
+          backgroundColor: C.surface,
+        }}
+      >
+        이름·전화번호 같은 개인정보는 적지 마세요
+      </T>
       <View
         style={[
           s.row,
           {
             padding: 12,
-            borderTopWidth: 1,
-            borderColor: C.rule,
+            paddingTop: 6,
             backgroundColor: C.surface,
           },
         ]}
@@ -369,10 +440,7 @@ export function AgentChatScreen({
           accessibilityState={{ disabled: !canSend }}
           disabled={!canSend}
           onPress={() => submit(text)}
-          style={[
-            s.iconBtn,
-            { backgroundColor: canSend ? C.ink : C.bg2 },
-          ]}
+          style={[s.iconBtn, { backgroundColor: canSend ? C.ink : C.bg2 }]}
         >
           <Icon name="right" color={canSend ? C.surface : C.disabled} />
         </Pressable>

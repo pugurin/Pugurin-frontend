@@ -818,7 +818,12 @@ export function MapHome({
       lats = items.map((p) => p.lat);
     move({
       type: "move",
-      bbox: [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)],
+      bbox: [
+        Math.min(...lngs),
+        Math.min(...lats),
+        Math.max(...lngs),
+        Math.max(...lats),
+      ],
       padding: [90, 60, 90, 60],
     });
   }, [picks?.nonce]);
@@ -1723,7 +1728,14 @@ export function MapHome({
           {!!picks?.items.length && (
             <View
               pointerEvents="box-none"
-              style={{ position: "absolute", left: 0, right: 0, top: desktop ? 12 : 64, alignItems: "center", zIndex: 3 }}
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: desktop ? 12 : 64,
+                alignItems: "center",
+                zIndex: 3,
+              }}
             >
               <View
                 style={[
