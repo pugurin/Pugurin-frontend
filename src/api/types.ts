@@ -338,6 +338,29 @@ export type Leisure = {
   // 전부 못 받았거나 서버에 카카오 키가 없으면 source_unavailable
   unavailable_reason: "source_unavailable" | null;
 };
+// 지도 화면 안 놀거리 목록(`/leisure/places`, 볼거리 탐색). 화면 가운데에서 가까운 순
+export type LeisurePlace = {
+  id: string; // 카카오 장소 ID
+  kind: LeisureKind;
+  name: string;
+  category: string; // 카카오 분류 마지막 단계(예: "코인노래방")
+  address: string;
+  phone: string | null;
+  lat: number;
+  lng: number;
+  place_url: string | null; // 카카오맵 장소 페이지
+  // 카카오 이미지 검색 사진. url은 가로 656, thumbnail_url은 130×130(url이 안 열리면 대신 쓴다).
+  // 못 구하면 null(업종 그림으로 대신한다)
+  image: { url: string; thumbnail_url: string; source_url: string | null } | null;
+};
+export type LeisurePlaces = {
+  items: LeisurePlace[];
+  total: number; // offset + items 수 < total이면 더 있다
+  offset: number;
+  capped: LeisureKind[];
+  unavailable_kinds: LeisureKind[];
+  unavailable_reason: "source_unavailable" | null;
+};
 // 정비사업 유형. 백엔드 RedevelopmentOut.kind와 같다
 export type RedevelopmentKind =
   | "redevelopment"
