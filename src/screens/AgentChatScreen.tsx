@@ -74,6 +74,25 @@ const CONDITION_KEYS = [
   "exclusive_area_pyeong_min",
   "exclusive_area_pyeong_max",
 ];
+const distance = (m: number) => (m >= 1000 ? `${m / 1000}km` : `${m}m`);
+const SORT_LABEL: Record<string, string> = {
+  price_asc: "낮은 가격순",
+  price_desc: "높은 가격순",
+  newest_build: "신축순",
+  households_desc: "대단지순",
+  station_near: "역 가까운순",
+};
+// 백엔드 #79·#80이 더한 조건. 키마다 글자를 따로 만든다(빈 글자면 칩을 만들지 않는다)
+const EXTRA_LABEL: Record<string, (v: string | number) => string> = {
+  build_year_min: (v) => `${v}년 이후 준공`,
+  build_year_max: (v) => `${v}년 이전 준공`,
+  household_min: (v) => `${v}세대 이상`,
+  station_within_m: (v) => `역 ${distance(Number(v))} 이내`,
+  elementary_within_m: (v) => `초등학교 ${distance(Number(v))} 이내`,
+  assigned_elementary: (v) => `${v} 학구`,
+  general_hospital_within_m: (v) => `종합병원 ${distance(Number(v))} 이내`,
+  sort: (v) => SORT_LABEL[v] ?? "",
+};
 // 백엔드가 쓴 검색 조건을 칩 글자로. 켜고 끄는 값(true/false)은 보여 주지 않는다
 export function conditionLabels(c: AppliedConditions): string[] {
   if (!c) return [];
@@ -94,6 +113,12 @@ export function conditionLabels(c: AppliedConditions): string[] {
           : String(v);
       out.push(value + bound);
     } else out.push(VALUE_LABEL[v] ?? v);
+  }
+  for (const [key, label] of Object.entries(EXTRA_LABEL)) {
+    const v = c[key];
+    if (v == null || typeof v === "boolean") continue;
+    const text = label(v);
+    if (text) out.push(text);
   }
   return out;
 }

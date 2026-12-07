@@ -326,13 +326,50 @@ describe("AgentChatScreen", () => {
     expect(await screen.findByText(/^1,000만 \/ 50만 · /)).toBeTruthy();
   });
 
+  it("condition labels cover the backend #79·#80 filters", () => {
+    expect(
+      conditionLabels({
+        region: "해운대구",
+        price_max: 500000000,
+        build_year_min: 2015,
+        build_year_max: 2020,
+        household_min: 500,
+        station_within_m: 500,
+        elementary_within_m: 300,
+        assigned_elementary: "해운대초등학교",
+        general_hospital_within_m: 2000,
+        sort: "newest_build",
+      }),
+    ).toEqual([
+      "해운대구",
+      "5억 이하",
+      "2015년 이후 준공",
+      "2020년 이전 준공",
+      "500세대 이상",
+      "역 500m 이내",
+      "초등학교 300m 이내",
+      "해운대초등학교 학구",
+      "종합병원 2km 이내",
+      "신축순",
+    ]);
+    expect(
+      conditionLabels({ station_within_m: 1500, sort: "price_asc" }),
+    ).toEqual(["역 1.5km 이내", "낮은 가격순"]);
+    // 모르는 정렬 값이나 null은 칩을 만들지 않는다
+    expect(
+      conditionLabels({
+        sort: "mystery",
+        build_year_min: null,
+        region: "수영구",
+      }),
+    ).toEqual(["수영구"]);
+  });
+
   it("condition labels skip keys the app does not know", () => {
     expect(
       conditionLabels({
         region: "해운대구",
-        build_year_min: 2015,
-        station_within_m: 500,
-        sort: "newest_build",
+        unknown_filter: 3,
         price_max: 500000000,
       }),
     ).toEqual(["해운대구", "5억 이하"]);
