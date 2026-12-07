@@ -77,10 +77,10 @@ function addStyle() {
     '.pg-marker.redev:after{display:none}' +
     '.pg-marker.redev .sub{color:' + INK + '}' +
     // 학교: 꼬리 없는 흰 칸. 20×20 배지 자리 가운데에 학교급 도형을 두고, 오른쪽에 줄인 이름을 쓴다
-    '.pg-marker.school{display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px 0 3px;border-radius:999px;border:1.5px solid ' + INK + ';background:' + PAPER + '}' +
+    '.pg-marker.school{display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px 0 3px;border-radius:999px;border:1.5px solid var(--color);background:' + PAPER + '}' +
     '.pg-marker.school:after{display:none}' +
     '.pg-marker.school .badge{width:20px;height:20px;display:flex;align-items:center;justify-content:center}' +
-    '.pg-marker.school .shape{display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:' + INK + ';color:' + PAPER + ';font-size:10px;font-weight:700;line-height:1}' +
+    '.pg-marker.school .shape{display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:var(--color);color:#fff;font-size:10px;font-weight:700;line-height:1}' +
     '.pg-marker.school .shape.circle{width:18px;height:18px;border-radius:50%}' +
     '.pg-marker.school .shape.square{width:16px;height:16px;border-radius:3px}' +
     '.pg-marker.school .shape.diamond{width:13px;height:13px;border-radius:2px;transform:rotate(45deg);font-size:9.5px}' +

@@ -365,7 +365,7 @@ describe("학교 마커", () => {
         title: "",
         sub: "",
         region: false,
-        color: "#2E2F4F",
+        color: "#5B3FA0",
         rank: 5,
       }),
     ]);
@@ -379,7 +379,7 @@ describe("학교 마커", () => {
   it("선택된 학교는 rank 0이고 색은 그대로다", () => {
     expect(schoolItems([hs], "school:h1")[0]).toMatchObject({
       rank: 0,
-      color: "#2E2F4F",
+      color: "#5B3FA0",
     });
   });
 });

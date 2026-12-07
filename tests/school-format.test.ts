@@ -34,7 +34,7 @@ describe("schoolShortName", () => {
 describe("SCHOOL_LEVEL", () => {
   it("레벨별 색·모양·글자를 정의한다", () => {
     expect(SCHOOL_LEVEL.elementary).toMatchObject({
-      color: "#2E2F4F",
+      color: "#D08A00",
       shape: "circle",
       badge: "초",
       name: "초등학교",
@@ -42,7 +42,7 @@ describe("SCHOOL_LEVEL", () => {
       rank: 5.2,
     });
     expect(SCHOOL_LEVEL.middle).toMatchObject({
-      color: "#2E2F4F",
+      color: "#1F8A87",
       shape: "square",
       badge: "중",
       name: "중학교",
@@ -50,7 +50,7 @@ describe("SCHOOL_LEVEL", () => {
       rank: 5.1,
     });
     expect(SCHOOL_LEVEL.high).toMatchObject({
-      color: "#2E2F4F",
+      color: "#5B3FA0",
       shape: "diamond",
       badge: "고",
       name: "고등학교",
