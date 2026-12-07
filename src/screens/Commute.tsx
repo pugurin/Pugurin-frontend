@@ -94,12 +94,19 @@ function LegBar({ route }: { route: TransitRoute }) {
 export function CommuteSection({
   repo,
   home,
+  complexId,
 }: {
   repo: Repository;
   home: Place;
+  complexId?: string;
 }) {
   const commute = useCommute();
-  const workplace = commute?.workplace ?? null;
+  // AI 추천 카드로 연 단지면 AI가 찾은 장소까지(저장한 직장이 없어도) 보여 준다
+  const ai =
+    complexId && commute?.aiPlace?.complexId === complexId
+      ? commute.aiPlace.place
+      : null;
+  const workplace = ai ?? commute?.workplace ?? null;
   const { result, error, loading } = useTransit(
     repo,
     workplace && home,
@@ -129,7 +136,9 @@ export function CommuteSection({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${workplace.name}까지 ${status}. 경로 자세히 보기`}
-          onPress={() => commute.openRoute(home)}
+          onPress={() =>
+            ai ? commute.openRoute(home, ai) : commute.openRoute(home)
+          }
           style={[s.card, { gap: 8 }]}
         >
           <View style={[s.row, { gap: 6 }]}>
@@ -159,6 +168,11 @@ export function CommuteSection({
             </T>
           )}
         </Pressable>
+      )}
+      {ai && (
+        <T size={12} color={C.light}>
+          AI 추천에서 찾은 장소 기준이에요
+        </T>
       )}
       {repo.mode === "sample" && workplace && (
         <T size={12} color={C.light}>
@@ -290,14 +304,17 @@ function RouteCard({
 export function CommuteScreen({
   repo,
   home,
+  place,
   onBack,
 }: {
   repo: Repository;
   home: Place;
+  // 저장한 직장 대신 쓸 곳(AI 추천에서 찾은 장소)
+  place?: Place;
   onBack: () => void;
 }) {
   const commute = useCommute();
-  const workplace = commute?.workplace ?? null;
+  const workplace = place ?? commute?.workplace ?? null;
   const [toWork, setToWork] = useState(true);
   const [open, setOpen] = useState(0);
   const [retry, setRetry] = useState(0);

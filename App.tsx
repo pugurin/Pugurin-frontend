@@ -148,7 +148,7 @@ type Route =
   // 직장 고르기. home이 있으면 고른 뒤 그 집의 길찾기로 간다
   | { kind: "workplace"; home?: Place }
   // 집 → 직장 대중교통 길찾기
-  | { kind: "commute"; home: Place };
+  | { kind: "commute"; home: Place; place?: Place };
 // 백엔드 API 주소. 웹 운영은 Vercel 프록시(/api/v1)
 const API_BASE = apiBase(
   process.env.EXPO_PUBLIC_API_URL ||
@@ -222,6 +222,11 @@ export default function App() {
   const [recent, setRecent] = useState<Recent[]>([]);
   // 출퇴근 길찾기의 직장. 이 기기에만 저장한다
   const [workplace, setWorkplace] = useState<Place | null>(null);
+  // AI 추천 카드로 연 단지와 그 답의 기준 장소(직장 등). 저장하지 않는다
+  const [aiPlace, setAiPlace] = useState<{
+    complexId: string;
+    place: Place;
+  } | null>(null);
   // 대중교통 길찾기. 백엔드(/transit/routes)가 준비될 때까지 실제 API 모드에서는 EXPO_PUBLIC_TRANSIT=on일 때만 켠다
   // AI 추천. 백엔드(/agent/chat)가 준비될 때까지 실제 API 모드에서는 EXPO_PUBLIC_AGENT=on일 때만 켠다
   const agentEnabled =
@@ -882,6 +887,7 @@ export default function App() {
       <CommuteScreen
         repo={repo}
         home={route.home}
+        place={route.place}
         onBack={() => setRoute(null)}
       />
     );
@@ -915,7 +921,22 @@ export default function App() {
         // 앱이 켜져 있는 동안 대화를 유지한다(닫았다 열어도 이어짐, 화면의 "새 대화"로 비운다)
         onKeep={(c) => (keptChat.current = c)}
         onBack={() => setRoute(null)}
-        onComplex={openComplex}
+        // 직장까지 시간이 있는 카드로 열면 그 단지 상세에서 그 장소까지 시간을 보여 준다(저장하지 않는다)
+        onComplex={(id, commute) => {
+          setAiPlace(
+            commute
+              ? {
+                  complexId: id,
+                  place: {
+                    name: commute.place_name,
+                    lat: commute.place_lat,
+                    lng: commute.place_lng,
+                  },
+                }
+              : null,
+          );
+          void openComplex(id);
+        }}
         onAuction={showAuction}
         // AI가 월세 오피스텔을 찾았으면 지도도 월세·오피스텔 탭으로 바꾼다
         onConditions={(c) => {
@@ -1024,7 +1045,9 @@ export default function App() {
                     setRoute(null);
                     notify("직장을 지웠어요");
                   },
-                  openRoute: (home) => setRoute({ kind: "commute", home }),
+                  openRoute: (home, place) =>
+                    setRoute({ kind: "commute", home, place }),
+                  aiPlace,
                 }
               : null
           }

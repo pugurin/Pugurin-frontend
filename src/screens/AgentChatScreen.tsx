@@ -12,6 +12,7 @@ import {
 import {
   AGENT_MESSAGE_MAX,
   latestPrice,
+  type AgentCommute,
   type AgentReply,
   type AppliedConditions,
   type Recommendation,
@@ -93,13 +94,37 @@ const EXTRA_LABEL: Record<string, (v: string | number) => string> = {
   general_hospital_within_m: (v) => `종합병원 ${distance(Number(v))} 이내`,
   sort: (v) => SORT_LABEL[v] ?? "",
 };
+const COMMUTE_MODE: Record<string, string> = {
+  transit: "대중교통",
+  walk: "걸어서",
+};
+// 카드에 붙는 통근 시간. "부산소마고까지 대중교통 24분 · 환승 1번"
+export function commuteText(c: AgentCommute): string {
+  const head = `${c.place_name}까지 ${COMMUTE_MODE[c.mode] ?? ""} ${c.minutes}분`;
+  if (c.mode !== "transit" || c.transfer_count == null) return head;
+  return `${head} · ${c.transfer_count ? `환승 ${c.transfer_count}번` : "환승 없음"}`;
+}
+// 기준 장소(직장 등) 조건 한 칩. 시간이 없으면 "가까운 곳"
+function placeLabel(c: NonNullable<AppliedConditions>): string | null {
+  const place = c.near_place;
+  if (typeof place !== "string" || !place) return null;
+  const mode = COMMUTE_MODE[String(c.commute_mode)] ?? "대중교통";
+  const minutes = c.commute_minutes_max;
+  return typeof minutes === "number"
+    ? `${place}까지 ${mode} ${minutes}분 이내`
+    : `${place}에서 ${mode} 가까운 곳`;
+}
 // 백엔드가 쓴 검색 조건을 칩 글자로. 켜고 끄는 값(true/false)은 보여 주지 않는다
 export function conditionLabels(c: AppliedConditions): string[] {
   if (!c) return [];
   const out: string[] = [];
+  const place = placeLabel(c);
+  if (place) out.push(place);
   for (const key of CONDITION_KEYS) {
     const v = c[key];
     if (v == null || typeof v === "boolean") continue;
+    // 기준 장소로만 찾았으면 지역 칸에 장소 이름이 온다. 장소 칩과 겹치니 뺀다
+    if (key === "region" && place && v === c.near_place) continue;
     const bound = key.endsWith("_min")
       ? " 이상"
       : key.endsWith("_max")
@@ -131,7 +156,7 @@ function RecommendationCard({
   onAuction,
 }: {
   item: Recommendation;
-  onComplex: (id: string) => void;
+  onComplex: (id: string, commute?: AgentCommute) => void;
   onAuction: (a: {
     id: string;
     lat: number | null;
@@ -139,6 +164,11 @@ function RecommendationCard({
   }) => void;
 }) {
   const complex = item.kind === "complex";
+  const commute = complex ? item.commute : null;
+  // "이 조건 거래 없음 · 가격 범위를 30% 넓혀 찾았어요" → 배지와 설명으로 나눈다
+  const [noMatch, ...why] = (complex && item.note ? item.note : "").split(
+    " · ",
+  );
   const color = complex ? C.apartment : C.brown;
   const title = complex ? item.name : (item.title ?? item.address);
   const price = complex
@@ -150,7 +180,9 @@ function RecommendationCard({
       accessibilityLabel={`${complex ? "실거래" : "경매"} ${title}`}
       onPress={() =>
         complex
-          ? onComplex(item.complex_id)
+          ? commute
+            ? onComplex(item.complex_id, commute)
+            : onComplex(item.complex_id)
           : onAuction({ id: item.auction_id, lat: item.lat, lng: item.lng })
       }
       style={({ pressed }) => [
@@ -178,6 +210,36 @@ function RecommendationCard({
       <T size={14} color={color} bold>
         {price}
       </T>
+      {commute && (
+        <View style={[s.row, { gap: 4, alignItems: "flex-start" }]}>
+          <Icon name="work" size={14} color={C.ink} />
+          <T size={13} bold style={{ flex: 1 }}>
+            {commuteText(commute)}
+          </T>
+        </View>
+      )}
+      {noMatch ? (
+        <View style={{ gap: 2 }}>
+          <View
+            style={{
+              alignSelf: "flex-start",
+              paddingHorizontal: 8,
+              paddingVertical: 2,
+              borderRadius: 8,
+              backgroundColor: C.brownWash,
+            }}
+          >
+            <T size={12} bold color={C.brownInk}>
+              {noMatch}
+            </T>
+          </View>
+          {why.length > 0 && (
+            <T size={12} color={C.muted}>
+              {why.join(" · ")}
+            </T>
+          )}
+        </View>
+      ) : null}
       <T size={13} color={C.muted}>
         {item.reason}
       </T>
@@ -218,7 +280,7 @@ function AgentTurn({
   onConditions,
 }: {
   reply: AgentReply;
-  onComplex: (id: string) => void;
+  onComplex: (id: string, commute?: AgentCommute) => void;
   onAuction: (a: {
     id: string;
     lat: number | null;
@@ -312,7 +374,7 @@ export function AgentChatScreen({
 }: {
   repo: Repository;
   onBack: () => void;
-  onComplex: (complexId: string) => void;
+  onComplex: (complexId: string, commute?: AgentCommute) => void;
   onAuction: (a: {
     id: string;
     lat: number | null;
