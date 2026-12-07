@@ -398,7 +398,7 @@ describe("학교 마커", () => {
     expect(shape.classList.contains("diamond")).toBe(true);
     expect(shape.textContent).toBe("고");
     expect(button.querySelector(".name")!.textContent).toBe("해운대여고");
-    expect(button.style.getPropertyValue("--color")).toBe("#2E2F4F");
+    expect(button.style.getPropertyValue("--color")).toBe("#5B3FA0");
   });
 
   it("학교는 칸 가운데가 아니라 도형 배지 가운데(왼쪽에서 14.5px)를 좌표에 맞춘다", () => {

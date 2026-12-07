@@ -2373,5 +2373,5 @@ const float = {
   backgroundColor: C.bg,
   ...LINE,
   borderRadius: 14,
-  boxShadow: "0 2px 6px rgba(46,47,79,.16)",
+  boxShadow: "0 2px 6px rgba(70,75,113,.16)",
 };

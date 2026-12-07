@@ -25,6 +25,7 @@ import {
   type SchoolShape,
 } from "../state/school";
 import type { MapProps } from "./types";
+import { C } from "../theme/tokens";
 
 export const MARKER_COLOR: Record<Property, string> = {
   apartment: "#3E64A0",
@@ -32,7 +33,8 @@ export const MARKER_COLOR: Record<Property, string> = {
   villa: "#B0506B",
   land: "#4F7A3A",
 };
-export const SELECTED_COLOR = "#2E2F4F";
+// 고른 마커는 단지·경매 모두 회남색. 파랑은 고르지 않은 단지 가격 칸 색이라 겹치지 않게 한다
+export const SELECTED_COLOR = C.ink;
 export const AUCTION_COLOR = "#B02A22";
 
 function price(v?: number | null) {

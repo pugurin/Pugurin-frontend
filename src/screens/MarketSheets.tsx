@@ -221,7 +221,7 @@ export function RegionContent({
           </Section>
         </View>
       </View>
-      <View style={[s.card, { borderStyle: "dashed" }]}>
+      <View style={[s.card, s.dashed]}>
         <T color={C.light} size={14}>
           ⏸ 주변 중개사 연결은 보류 중이에요
         </T>
@@ -710,50 +710,53 @@ export function ComplexContent({
                 .join(" · ")}
             </T>
           )}
-          <View style={[s.row, { marginVertical: 10, flexWrap: "wrap" }]}>
-            {areaTypes.map((ar) => (
-              <Chip
-                key={ar.exclusive_area_m2}
-                selected={a?.exclusive_area_m2 === ar.exclusive_area_m2}
-                onPress={() => {
-                  setArea(ar.exclusive_area_m2);
-                  setPage(1);
-                }}
-              >
-                {areaLabel(
-                  {
-                    supplyPyeong: ar.supply_area_pyeong,
-                    exclusivePyeong: ar.exclusive_area_pyeong,
-                    exclusiveM2: ar.exclusive_area_m2,
-                  },
-                  unit,
-                )}
-              </Chip>
-            ))}
-          </View>
-          <T size={13} color={C.light}>
-            {a
-              ? `${areaLabel(
-                  {
-                    supplyPyeong: a.supply_area_pyeong,
-                    exclusivePyeong: a.exclusive_area_pyeong,
-                    exclusiveM2: a.exclusive_area_m2,
-                  },
-                  unit,
-                )} 기준`
-              : "평형 정보 없음"}
-          </T>
-          {a && recent && (
-            <T size={15} bold style={{ marginTop: 6 }}>
-              {(() => {
-                const avg = areaAverage(recent, a.exclusive_area_m2, since);
-                return avg
-                  ? `최근 1년 ${averageLabel(filters.deal_type, avg)}`
-                  : "최근 1년 이 평형 거래 없음";
-              })()}
+          <View style={[s.box, { gap: 8 }]}>
+            <View style={[s.row, { flexWrap: "wrap" }]}>
+              {areaTypes.map((ar) => (
+                <Chip
+                  key={ar.exclusive_area_m2}
+                  selected={a?.exclusive_area_m2 === ar.exclusive_area_m2}
+                  onPress={() => {
+                    setArea(ar.exclusive_area_m2);
+                    setPage(1);
+                  }}
+                >
+                  {areaLabel(
+                    {
+                      supplyPyeong: ar.supply_area_pyeong,
+                      exclusivePyeong: ar.exclusive_area_pyeong,
+                      exclusiveM2: ar.exclusive_area_m2,
+                    },
+                    unit,
+                  )}
+                </Chip>
+              ))}
+            </View>
+            <T size={13} color={C.muted}>
+              {a
+                ? `${areaLabel(
+                    {
+                      supplyPyeong: a.supply_area_pyeong,
+                      exclusivePyeong: a.exclusive_area_pyeong,
+                      exclusiveM2: a.exclusive_area_m2,
+                    },
+                    unit,
+                  )} 기준`
+                : "평형 정보 없음"}
             </T>
-          )}
+            {a && recent && (
+              <T size={15} bold>
+                {(() => {
+                  const avg = areaAverage(recent, a.exclusive_area_m2, since);
+                  return avg
+                    ? `최근 1년 ${averageLabel(filters.deal_type, avg)}`
+                    : "최근 1년 이 평형 거래 없음";
+                })()}
+              </T>
+            )}
+          </View>
           <Section
+            boxed
             title={
               filters.deal_type === "monthly" ? "월세 추이" : "평당가 추이"
             }
@@ -774,7 +777,7 @@ export function ComplexContent({
                 <T bold size={24}>
                   {priceSummary}
                 </T>
-                <T size={12} color={C.light}>
+                <T size={12} color={C.muted}>
                   선택한 평형 · 최근 {TREND_MONTHS / 12}년 · 거래{" "}
                   {(selectedStats?.transaction_count ?? 0).toLocaleString()}건
                 </T>
@@ -787,7 +790,7 @@ export function ComplexContent({
                 metric={metric}
               />
             ) : (
-              <T size={14} color={C.light}>
+              <T size={14} color={C.muted}>
                 {statsError
                   ? "시세 통계를 불러오지 못했어요"
                   : "시세 추이를 불러오는 중…"}
@@ -813,7 +816,7 @@ export function ComplexContent({
               }}
             >
               <View style={{ flex: twoColumns ? 1 : undefined, minWidth: 0 }}>
-                <Section title="거래 이력">
+                <Section boxed title="거래 이력">
                   <View style={[s.row, { flexWrap: "wrap" }]}>
                     {(
                       [
@@ -899,6 +902,7 @@ export function ComplexContent({
               </View>
               <View style={{ flex: twoColumns ? 1 : undefined, minWidth: 0 }}>
                 <Section
+                  boxed
                   title="용도지역 요약"
                   right={<Help onPress={() => onHelp("용도지역")} />}
                 >
@@ -915,6 +919,7 @@ export function ComplexContent({
                           s.card,
                           {
                             backgroundColor: C.landWash,
+                            borderWidth: 1,
                             borderColor: C.land,
                             gap: 8,
                           },
@@ -942,7 +947,7 @@ export function ComplexContent({
                       </View>
                     ))
                   ) : (
-                    <T size={14} color={C.light}>
+                    <T size={14} color={C.muted}>
                       필지 정보를 확보한 뒤 용도지역을 보여드릴 수 있어요.
                     </T>
                   )}
@@ -961,7 +966,7 @@ export function ComplexContent({
           <Pressable
             onPress={() => notify("중개사 연결은 보류 중이에요")}
             accessibilityRole="button"
-            style={[s.card, { marginTop: 16, borderStyle: "dashed" }]}
+            style={[s.card, s.dashed, { marginTop: 16 }]}
           >
             <T size={15} color={C.light}>
               ⏸ 주변 중개사 연결 · 보류
