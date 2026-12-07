@@ -25,6 +25,7 @@ import {
   type SchoolShape,
 } from "../state/school";
 import type { MapProps } from "./types";
+import type { AgentPick } from "../api/agent";
 
 export const MARKER_COLOR: Record<Property, string> = {
   apartment: "#3E64A0",
@@ -123,6 +124,8 @@ export type MarkerItem = {
   rank: number;
   // 경매 마커는 흰 바탕 변형으로 그린다
   auction?: boolean;
+  // AI 추천 표시. 머스터드 바탕으로 그리고 겹쳐도 점으로 줄이지 않는다
+  pick?: boolean;
   // 배지로 붙을 단지 마커 id. 그 단지가 점이 아니게 그려졌을 때만 단지 마커 모서리에 tag 배지로 붙고,
   // 단지가 점이면 그리지 않는다
   attach?: string;
@@ -291,4 +294,22 @@ export function redevelopmentItems(
       },
     ];
   });
+}
+
+export const PICK_COLOR = "#F0A93A";
+// AI 추천 마커. 선택(0) 다음, 다른 모든 마커보다 먼저 추천 순서대로 자리를 잡는다
+export function pickItems(picks: AgentPick[]): MarkerItem[] {
+  return picks.map((p) => ({
+    id: `pick:${p.kind}:${p.id}`,
+    lat: p.lat,
+    lng: p.lng,
+    region: false,
+    title: `AI 추천 ${p.n}`,
+    amount: p.price,
+    sub: p.name,
+    color: PICK_COLOR,
+    rank: 0.1 + p.n / 1000,
+    pick: true,
+    badge: String(p.n),
+  }));
 }

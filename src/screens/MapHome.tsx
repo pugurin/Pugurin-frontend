@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { AgentPick } from "../api/agent";
 import {
   ActivityIndicator,
   Modal,
@@ -108,6 +109,10 @@ export function MapHome({
   filters,
   onFilters,
   onSearch,
+  onAgent,
+  picks,
+  onPick,
+  onClearPicks,
   onGlossary,
   onToday,
   todayTerm,
@@ -141,6 +146,14 @@ export function MapHome({
   filters: Filters;
   onFilters: (f: Filters) => void;
   onSearch: () => void;
+  // AI 추천 채팅. 없으면 버튼을 그리지 않는다
+  onAgent?: () => void;
+  // AI 추천 "지도에서 모두 보기". nonce가 바뀌면 추천 범위로 지도를 옮긴다
+  picks?: { items: AgentPick[]; nonce: number } | null;
+  // 추천 마커를 눌렀을 때
+  onPick?: (p: AgentPick) => void;
+  // 지도의 "AI 추천 N곳 ✕"를 눌렀을 때
+  onClearPicks?: () => void;
   onGlossary?: () => void;
   interactionBlocked?: boolean;
   onFilter: () => void;
@@ -793,6 +806,22 @@ export function MapHome({
       move({ type: "move", lat: r.lat, lng: r.lng, zoom: 15 });
     }
   }, [focus]);
+  // AI 추천을 지도에 표시할 때 추천 장소가 모두 보이게 옮긴다(한 곳이면 그 자리로 확대)
+  useEffect(() => {
+    const items = picks?.items;
+    if (!items?.length) return;
+    if (items.length === 1) {
+      move({ type: "move", lat: items[0].lat, lng: items[0].lng, zoom: 16 });
+      return;
+    }
+    const lngs = items.map((p) => p.lng),
+      lats = items.map((p) => p.lat);
+    move({
+      type: "move",
+      bbox: [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)],
+      padding: [90, 60, 90, 60],
+    });
+  }, [picks?.nonce]);
   useEffect(() => {
     if (!focusAuction) return;
     close();
@@ -912,6 +941,11 @@ export function MapHome({
           );
         }
       }
+    }
+    if (e.type === "marker" && e.id.startsWith("pick:")) {
+      const pick = picks?.items.find((p) => `pick:${p.kind}:${p.id}` === e.id);
+      if (pick) onPick?.(pick);
+      return;
     }
     if (e.type === "marker") {
       if (e.id.startsWith("auction:")) {
@@ -1329,6 +1363,28 @@ export function MapHome({
               단지·동네·학교 검색
             </T>
           </Pressable>
+          {onAgent && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="AI 추천"
+              onPress={onAgent}
+              style={[
+                s.row,
+                {
+                  gap: 4,
+                  height: 44,
+                  paddingHorizontal: 12,
+                  borderRadius: 12,
+                  backgroundColor: C.mustardWash,
+                },
+              ]}
+            >
+              <Icon name="ai" color={C.ink} />
+              <T size={15} bold>
+                AI
+              </T>
+            </Pressable>
+          )}
           <View
             style={[
               s.row,
@@ -1434,8 +1490,27 @@ export function MapHome({
                 style={[s.row, { flex: 1, height: 40 }]}
               >
                 <Icon name="search" color={C.light} />
-                <T color={C.light}>단지·동네·학교 검색</T>
+                <T color={C.light} numberOfLines={1} style={{ flexShrink: 1 }}>
+                  단지·동네·학교 검색
+                </T>
               </Pressable>
+              {onAgent && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="AI 추천"
+                  onPress={onAgent}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 17,
+                    backgroundColor: C.mustardWash,
+                  }}
+                >
+                  <Icon name="ai" color={C.ink} />
+                </Pressable>
+              )}
               {onToday && (
                 <Pressable
                   accessibilityRole="button"
@@ -1569,6 +1644,7 @@ export function MapHome({
           <MapCanvas
             key={mapRetry}
             markers={markers}
+            picks={picks?.items}
             property={filters.property_type}
             auctions={auctions}
             schools={mapSchools}
@@ -1642,6 +1718,42 @@ export function MapHome({
                   거래 {hover.marker.transaction_count}건
                 </T>
               )}
+            </View>
+          )}
+          {!!picks?.items.length && (
+            <View
+              pointerEvents="box-none"
+              style={{ position: "absolute", left: 0, right: 0, top: desktop ? 12 : 64, alignItems: "center", zIndex: 3 }}
+            >
+              <View
+                style={[
+                  s.row,
+                  {
+                    gap: 6,
+                    paddingLeft: 12,
+                    paddingRight: 4,
+                    height: 36,
+                    borderRadius: 18,
+                    borderWidth: 1.5,
+                    borderColor: C.ink,
+                    backgroundColor: C.mustardWash,
+                  },
+                ]}
+              >
+                <Icon name="ai" color={C.ink} />
+                <T size={14} bold>
+                  {`AI 추천 ${picks.items.length}곳`}
+                </T>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="AI 추천 표시 지우기"
+                  onPress={onClearPicks}
+                  hitSlop={6}
+                  style={{ padding: 6 }}
+                >
+                  <Icon name="close" color={C.ink} />
+                </Pressable>
+              </View>
             </View>
           )}
           {desktop && todayTerm && onToday && (

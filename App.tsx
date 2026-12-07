@@ -36,6 +36,9 @@ import { MapHome, type AuctionFocus, type Focus } from "./src/screens/MapHome";
 import { FilterScreen } from "./src/screens/FilterScreen";
 import { WebSearch } from "./src/components/WebSearch";
 import { SearchScreen } from "./src/screens/SearchScreen";
+import { AgentChatScreen } from "./src/screens/AgentChatScreen";
+import type { AgentSnapshot } from "./src/state/agent";
+import { agentFilters, toPicks, type AgentPick } from "./src/api/agent";
 import {
   GlossaryScreen,
   TermDetail,
@@ -120,6 +123,8 @@ type Route =
   | { kind: "matching" }
   | { kind: "filter" }
   | { kind: "search" }
+  // AI 추천(매물 추천 채팅)
+  | { kind: "agent" }
   | {
       kind: "term";
       term: Term;
@@ -214,6 +219,16 @@ export default function App() {
   // 출퇴근 길찾기의 직장. 이 기기에만 저장한다
   const [workplace, setWorkplace] = useState<Place | null>(null);
   // 대중교통 길찾기. 백엔드(/transit/routes)가 준비될 때까지 실제 API 모드에서는 EXPO_PUBLIC_TRANSIT=on일 때만 켠다
+  // AI 추천. 백엔드(/agent/chat)가 준비될 때까지 실제 API 모드에서는 EXPO_PUBLIC_AGENT=on일 때만 켠다
+  const agentEnabled =
+    mode === "sample" || process.env.EXPO_PUBLIC_AGENT === "on";
+  // AI 추천에서 카드로 나갔을 때 맡겨 둔 대화
+  const keptChat = useRef<AgentSnapshot | null>(null);
+  // "지도에서 모두 보기"로 지도에 표시한 AI 추천 장소
+  const [agentPicks, setAgentPicks] = useState<{
+    items: AgentPick[];
+    nonce: number;
+  } | null>(null);
   const transitEnabled =
     mode === "sample" || process.env.EXPO_PUBLIC_TRANSIT === "on";
   // 로그인 세션. 기기에 저장해 다음에 열어도 로그인이 유지된다(F-AUTH-02).
@@ -872,6 +887,32 @@ export default function App() {
     setTab("map");
     setRoute(null);
   };
+  if (route?.kind === "agent")
+    overlay = (
+      <AgentChatScreen
+        repo={repo}
+        initial={keptChat.current}
+        onKeep={(c) => (keptChat.current = c)}
+        // 뒤로 닫으면 대화를 비운다. 카드로 나갔을 때만 다시 열면 이어 보여 준다
+        onBack={() => {
+          keptChat.current = null;
+          setRoute(null);
+        }}
+        onComplex={openComplex}
+        onAuction={showAuction}
+        // AI가 월세 오피스텔을 찾았으면 지도도 월세·오피스텔 탭으로 바꾼다
+        onConditions={(c) => {
+          const next = agentFilters(filters, c);
+          if (next) setFilters(next);
+        }}
+        // 추천 장소를 지도에 따로 표시한다(최근 검색에는 남기지 않는다)
+        onShowAll={(recs) => {
+          setAgentPicks({ items: toPicks(recs), nonce: Date.now() });
+          setTab("map");
+          setRoute(null);
+        }}
+      />
+    );
   if (route?.kind === "interests")
     overlay = (
       <InterestsScreen
@@ -1003,6 +1044,18 @@ export default function App() {
                     filters={filters}
                     onFilters={setFilters}
                     onSearch={() => setRoute({ kind: "search" })}
+                    onAgent={
+                      agentEnabled
+                        ? () => setRoute({ kind: "agent" })
+                        : undefined
+                    }
+                    picks={agentPicks}
+                    onPick={(p) =>
+                      p.kind === "complex"
+                        ? openComplex(p.id)
+                        : showAuction({ id: p.id, lat: p.lat, lng: p.lng })
+                    }
+                    onClearPicks={() => setAgentPicks(null)}
                     onGlossary={() => setTab("glossary")}
                     interactionBlocked={!!popup || !!route || tab !== "map"}
                     onFilter={() => setRoute({ kind: "filter" })}

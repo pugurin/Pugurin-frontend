@@ -3,6 +3,7 @@ import { markerHover } from "./hover";
 import {
   auctionItems,
   markerItems,
+  pickItems,
   redevelopmentItems,
   schoolItems,
 } from "./markers";
@@ -19,6 +20,7 @@ export type RuntimeMessage =
 export const markerState = (p: MapProps) => ({
   type: "state" as const,
   items: [
+    ...pickItems(p.picks ?? []),
     ...markerItems(p.markers, p.property, p.unit, p.selected),
     ...auctionItems(p.auctions ?? [], p.markers, p.selected, new Date()),
     ...schoolItems(p.schools ?? [], p.selected),
