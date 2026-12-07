@@ -54,6 +54,7 @@ import {
   Phone,
   Calculator,
   type LucideIcon,
+  Sparkles,
 } from "lucide-react-native";
 import { C, FONT, INPUT_BORDER, LINE } from "../theme/tokens";
 export const ICONS = {
@@ -68,6 +69,7 @@ export const ICONS = {
   locate: LocateFixed,
   map: MapIcon,
   chat: MessageCircle,
+  ai: Sparkles,
   minus: Minus,
   more: MoreHorizontal,
   plus: Plus,

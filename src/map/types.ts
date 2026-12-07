@@ -3,6 +3,7 @@ import type { SelectionPoint } from "./selection";
 import type { HospitalArea } from "../state/hospital";
 import type { RedevelopmentZoneShape } from "../state/redevelopment";
 import type { UserLocation } from "./userLocation";
+import type { AgentPick } from "../api/agent";
 import type {
   Auction,
   BBox,
@@ -32,6 +33,8 @@ export type MapEvent =
   | { type: "error"; message: string };
 export type MapProps = {
   markers: Marker[];
+  // AI 추천 장소. 다른 마커보다 먼저 자리를 잡고 점으로 줄이지 않는다. 누르면 { type: "marker", id: "pick:<kind>:<id>" }
+  picks?: AgentPick[];
   // 지도에 올릴 경매 물건. 좌표 없는 물건은 그리지 않는다
   auctions?: Auction[];
   // 지도에 올릴 학교. 좌표 없는 학교는 그리지 않는다

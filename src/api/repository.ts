@@ -73,6 +73,7 @@ import {
   type LatLng,
   type TransitResult,
 } from "./transit";
+import { sampleAgentReply, type AgentReply } from "./agent";
 import { LOCAL_SCHOOL_ZONES, LOCAL_ZONE_META } from "./schoolZonesLocal";
 export type Mode = "api" | "sample";
 // 학교 이름 검색에 쓰는 부산 범위(min_lng, min_lat, max_lng, max_lat)
@@ -893,6 +894,21 @@ export class Repository {
   async removeEmail(): Promise<void> {
     if (this.interestMode === "sample") throw emailUnavailable();
     await this.client.send("DELETE", "/notifications/email");
+  }
+  // AI 추천. 백엔드가 AI로 조건을 알아듣고 단지·경매를 추천한다. 오류 분류는 agentFailure로 한다
+  async chatAgent(
+    message: string,
+    conversationId: string | null,
+  ): Promise<Envelope<AgentReply>> {
+    if (this.mode === "sample")
+      return sampleAgentReply(message, conversationId);
+    const res = await this.client.send<AgentReply>("POST", "/agent/chat", {
+      conversation_id: conversationId,
+      message,
+    });
+    if (!res)
+      throw new ApiError("서버 응답을 읽을 수 없어요", "INVALID_RESPONSE");
+    return res;
   }
   // 검색 결과·필지 마커처럼 PNU를 이미 알 때. 응답 형태는 parcelLookup과 같다
   parcel(pnu: string, signal?: AbortSignal) {

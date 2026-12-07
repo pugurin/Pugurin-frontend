@@ -32,6 +32,7 @@ var INK = ${JSON.stringify(C.ink)};
 var PAPER = ${JSON.stringify(C.bg)};
 var ACCENT = ${JSON.stringify(C.accent)};
 var MUTED = ${JSON.stringify(C.muted)};
+var MINT = ${JSON.stringify(C.mint)};
 var waiting = null;
 
 // SDK는 한 번만 넣고, 동시에 부른 쪽은 같은 결과를 기다린다
@@ -75,6 +76,13 @@ function addStyle() {
     '.pg-marker.auction{border-color:var(--color);color:var(--color);background:' + PAPER + '}' +
     '.pg-marker.auction:after{border-color:var(--color);background:' + PAPER + '}' +
     '.pg-marker.auction .sub{color:' + MUTED + '}' +
+    // AI 추천: 가격 말풍선과 헷갈리지 않게 꼬리 없는 번호 원(민트, 퍼지는 링) + 회남색 이름표로 그린다
+    '.pg-pick{display:flex;align-items:center;padding:0;border:0;background:none;cursor:pointer;white-space:nowrap;font:600 12px/1.25 Pretendard,-apple-system,sans-serif}' +
+    '.pg-pick .num{position:relative;z-index:1;flex:none;width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:2.5px solid ' + INK + ';background:' + MINT + ';color:' + INK + ';display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;animation:pg-pulse 1.8s ease-out infinite}' +
+    '.pg-pick .label{margin-left:-8px;padding:5px 11px 5px 14px;border-radius:0 999px 999px 0;background:' + INK + ';color:#fff;box-shadow:0 3px 8px rgba(70,75,113,.35)}' +
+    '.pg-pick .label b{color:' + MINT + ';font-weight:800}' +
+    '@media (prefers-reduced-motion:reduce){.pg-pick .num{animation:none}}' +
+    '@keyframes pg-pulse{0%{box-shadow:0 0 0 0 rgba(124,213,199,.65),0 3px 8px rgba(70,75,113,.35)}100%{box-shadow:0 0 0 12px rgba(124,213,199,0),0 3px 8px rgba(70,75,113,.35)}}' +
     '.pg-marker.auction.sel,.pg-marker.auction.sel:after{background:var(--color);color:#fff}' +
     // 재개발: 점선 테두리. 경계가 아니라 구역 대표 지점이라 점선으로 구분한다
     '.pg-marker.redev{border:1.5px dashed var(--color);color:var(--color);background:' + PAPER + '}' +
@@ -115,6 +123,8 @@ function paths(coords) {
 
 window.pugurinKakaoMap = function (el, config, send) {
   var SCHOOL_BADGE_X = 14.5;
+  // AI 추천 번호 원(30px) 가운데. 이 점을 좌표에 맞춘다
+  var PICK_NUM_X = 15;
   // 꼬리 높이. 꼬리는 상자 밖(bottom:-7px)에 그려져 offsetHeight에 들어가지 않는다
   var TAIL = 6;
   var map = null, destroyed = false, overlays = [], shapes = [], zones = [], pending = null, markerClick = 0;
@@ -147,10 +157,26 @@ window.pugurinKakaoMap = function (el, config, send) {
     return button;
   }
 
+  function pickButton(button, m) {
+    button.className = 'pg-pick';
+    button.setAttribute('aria-label', [m.title, m.amount, m.sub].filter(Boolean).join(' '));
+    var num = document.createElement('span'), label = document.createElement('span'), price = document.createElement('b');
+    num.className = 'num';
+    num.textContent = m.badge;
+    label.className = 'label';
+    price.textContent = m.amount;
+    label.appendChild(price);
+    label.appendChild(document.createTextNode(' ' + m.sub));
+    button.appendChild(num);
+    button.appendChild(label);
+    return button;
+  }
+
   function markerButton(m) {
     var button = document.createElement('button');
     button.type = 'button';
     button.style.setProperty('--color', m.color);
+    if (m.pick) return pickButton(button, m);
     if (m.school) return schoolButton(button, m);
     button.className = 'pg-marker' + (m.region ? ' region' : '') + (m.auction ? ' auction' : '') + (m.redev ? ' redev' : '') + (m.rank === 0 ? ' sel' : '');
     button.setAttribute('aria-label', [m.title, m.amount, m.sub].filter(Boolean).join(' '));
@@ -210,10 +236,10 @@ window.pugurinKakaoMap = function (el, config, send) {
       var bw = button.offsetWidth, bh = button.offsetHeight;
       // 지역·학교 마커는 꼬리가 없어 세로 가운데를 좌표에 맞춘다.
       // 학교는 칸 가운데가 아니라 도형 배지 가운데(테두리 1.5 + 왼쪽 여백 3 + 배지 반 10 = 14.5px)를 좌표에 둔다
-      var centered = m.region || !!m.school;
-      var ax = m.school && bw ? SCHOOL_BADGE_X / bw : 0.5;
+      var centered = m.region || !!m.school || !!m.pick;
+      var ax = m.school && bw ? SCHOOL_BADGE_X / bw : m.pick && bw ? PICK_NUM_X / bw : 0.5;
       var r = { left: p.x - ax * bw, right: p.x - ax * bw + bw, top: centered ? p.y - bh / 2 : p.y - bh - TAIL, bottom: centered ? p.y + bh / 2 : p.y };
-      var dot = m.rank > 0 && rects.some(function (a) { return r.left < a.right + 3 && r.right > a.left - 3 && r.top < a.bottom + 3 && r.bottom > a.top - 3; });
+      var dot = m.rank > 0 && !m.pick && rects.some(function (a) { return r.left < a.right + 3 && r.right > a.left - 3 && r.top < a.bottom + 3 && r.bottom > a.top - 3; });
       // 학교는 점으로 줄이지 않고 학교급 도형만 남긴다. 점이면 학교인지 알아볼 수 없다
       var compact = dot && !!m.school;
       if (compact) {
@@ -244,7 +270,7 @@ window.pugurinKakaoMap = function (el, config, send) {
       button.onmouseleave = function () { send({ type: 'hover', id: null }); };
       // 꼬리 있는 마커는 꼬리 끝(상자 아래 + TAIL)을 좌표에 맞춘다
       var yAnchor = dot || centered ? 0.5 : bh ? (bh + TAIL) / bh : 1;
-      var o = new kakao.maps.CustomOverlay({ position: pos, content: button, xAnchor: compact ? 0.5 : ax, yAnchor: yAnchor, zIndex: m.rank === 0 ? 100 : compact ? 11 : dot ? 5 : 10, clickable: true });
+      var o = new kakao.maps.CustomOverlay({ position: pos, content: button, xAnchor: compact ? 0.5 : ax, yAnchor: yAnchor, zIndex: m.rank === 0 ? 100 : m.pick ? 50 : compact ? 11 : dot ? 5 : 10, clickable: true });
       o.setMap(map);
       overlays.push(o);
     });
