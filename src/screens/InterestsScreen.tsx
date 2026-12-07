@@ -18,10 +18,11 @@ import { C } from "../theme/tokens";
 import { AuctionRow } from "./AuctionsScreen";
 import { CompareScreen } from "./CompareScreen";
 
-// 더보기 → 관심 단지·관심 경매 목록. 최근에 담은 것부터 보이고, ★를 끄면 그 줄을 바로 뺀다
+// 메뉴바 "관심 매물" 탭(뒤로 가기 없음)과 더보기 → 관심 단지·관심 경매 목록. 최근에 담은 것부터 보이고, ★를 끄면 그 줄을 바로 뺀다
 export function InterestsScreen({
   repo,
   initialTab,
+  title = "관심 목록",
   unit,
   onBack,
   onComplex,
@@ -29,8 +30,10 @@ export function InterestsScreen({
 }: {
   repo: Repository;
   initialTab: InterestKind;
+  title?: string;
   unit: "평" | "㎡";
-  onBack: () => void;
+  // 없으면 메뉴바 탭으로 띄운 것이라 뒤로 가기 버튼이 없다
+  onBack?: () => void;
   onComplex: (id: string) => void;
   onAuction: (a: Auction) => void;
 }) {
@@ -112,7 +115,7 @@ export function InterestsScreen({
   return (
     <View style={s.screen}>
       <Header
-        title={picking ? "비교할 단지 고르기" : "관심 목록"}
+        title={picking ? "비교할 단지 고르기" : title}
         onBack={picking ? () => setPicking(null) : onBack}
         action={
           picking ? (

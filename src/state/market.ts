@@ -66,7 +66,7 @@ export function formatPrice(v: number | null | undefined) {
 }
 export const formatMan = (v: number | null | undefined) =>
   v == null ? "—" : Math.round(v / 1e4).toLocaleString("ko-KR");
-const M2_PER_PYEONG = 3.3058;
+export const M2_PER_PYEONG = 3.3058;
 // 단지 한 평형의 대표 거래가. 백엔드 평당가는 전용면적 기준 중위값이라
 // 한 평형 안에서는 중위 평당가 × 전용평수가 곧 거래가 중위값이다. 월세는 중위값을 그대로 쓴다
 export function complexPriceSummary(
@@ -83,6 +83,18 @@ export function complexPriceSummary(
     deal === "sale" ? m.median_price_per_pyeong : m.median_deposit_per_pyeong;
   if (perPyeong == null || !exclusiveM2) return null;
   return formatPrice((perPyeong * exclusiveM2) / M2_PER_PYEONG);
+}
+// 평형 보증금 중위값(원). 월세는 median_deposit을 그대로 쓰고, 전세는 서버가 평당 값만 주면
+// 머리의 "보증금 중위값"과 같은 방식(평당 × 전용평)으로 구해 만 원 단위로 맞춘다
+export function medianDeposit(
+  m: Metrics | null | undefined,
+  exclusiveM2: number | null | undefined,
+): number | null {
+  if (!m) return null;
+  if (m.median_deposit) return m.median_deposit;
+  if (!m.median_deposit_per_pyeong || !exclusiveM2) return null;
+  const won = (m.median_deposit_per_pyeong * exclusiveM2) / M2_PER_PYEONG;
+  return Math.round(won / 10000) * 10000;
 }
 const one = (v: number) => +v.toFixed(1);
 // 면적 표기의 기준. 공급 평형을 알면 "31평형(전용 25.7평)", 모르면 "전용 25.7평".

@@ -36,6 +36,7 @@ export function GlossaryScreen({
   onTerm,
   today,
   onToday,
+  onBack,
 }: {
   terms: Term[];
   loading: boolean;
@@ -45,6 +46,8 @@ export function GlossaryScreen({
   // 지도 위 오늘의 용어 카드를 닫았거나 껐어도 여기서 짝 맞추기를 다시 시작한다 (#102)
   today?: { streak: number; completed: boolean; matched: number };
   onToday?: () => void;
+  // 지도 바로가기·더보기에서 화면으로 열었을 때 뒤로 가기
+  onBack?: () => void;
 }) {
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
@@ -87,13 +90,17 @@ export function GlossaryScreen({
   );
   return (
     <View style={s.screen}>
-      <T
-        size={26}
-        bold
-        style={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8 }}
-      >
-        용어사전
-      </T>
+      {onBack ? (
+        <Header title="용어사전" onBack={onBack} />
+      ) : (
+        <T
+          size={26}
+          bold
+          style={{ paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8 }}
+        >
+          용어사전
+        </T>
+      )}
       <View
         style={[
           s.row,

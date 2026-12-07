@@ -15,12 +15,19 @@ describe("LoanCalculator", () => {
     expect(screen.getByText("1억 5,000만")).toBeTruthy();
     expect(screen.getByText("LTV 기준 대출 가능")).toBeTruthy();
     expect(screen.getByText(/70% · 한도 3억 5,000만/)).toBeTruthy();
-    expect(screen.getByText(/예시 금리/)).toBeTruthy();
+    // 처음엔 5대 은행 평균 금리
+    expect(screen.getByText("연 5.12%")).toBeTruthy();
   });
 
-  it("규제지역을 체크하면 LTV 40%로 내려가 한도 초과", () => {
+  it("규제지역은 고르지 않고 표시만 한다. 기본은 비규제", () => {
     render(<LoanCalculator sale={SALE} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: /규제지역/ }));
+    expect(screen.getByText("이곳은 비규제지역입니다")).toBeTruthy();
+    expect(screen.queryByRole("checkbox", { name: /규제지역/ })).toBeNull();
+  });
+
+  it("규제지역이면 LTV 40%로 내려가 한도 초과", () => {
+    render(<LoanCalculator sale={SALE} regulated />);
+    expect(screen.getByText("이곳은 규제지역입니다")).toBeTruthy();
     expect(screen.getByText(/40% · 한도 2억/)).toBeTruthy();
     expect(screen.getByText("LTV 한도 초과")).toBeTruthy();
     expect(screen.getByText("자산이 1억 5,000만 더 필요해요")).toBeTruthy();
@@ -43,16 +50,35 @@ describe("LoanCalculator", () => {
     expect(screen.getByText(/^월 /).textContent).not.toBe(m30);
   });
 
-  it("백엔드가 규제지역·금리를 주면 그 값을 쓴다", () => {
+  it("은행을 고르면 그 은행 금리로 월납입금을 다시 계산한다", () => {
+    render(<LoanCalculator sale={SALE} />);
+    const avg = screen.getByText(/^월 /).textContent;
+    fireEvent.click(screen.getByText("우리"));
+    expect(screen.getByText("연 4.86%")).toBeTruthy();
+    expect(screen.getByText(/우리 연 4.86% · 30년/)).toBeTruthy();
+    expect(screen.getByText(/^월 /).textContent).not.toBe(avg);
+    fireEvent.click(screen.getByText("50년"));
+    expect(screen.getByText("연 5.06%")).toBeTruthy();
+    expect(screen.getByText(/2026년 10월 신규 대출 평균금리/)).toBeTruthy();
+  });
+
+  it("백엔드가 규제지역·은행 금리를 주면 그 값을 쓴다", () => {
     render(
       <LoanCalculator
         sale={SALE}
         regulated
-        rates={{ 30: 3.5, 40: 3.6, 50: 3.7 }}
+        banks={[
+          { id: "a", name: "가은행", rate: 3.5 },
+          { id: "b", name: "나은행", rate: 3.9 },
+        ]}
+        banksAsOf="2026년 11월"
       />,
     );
-    expect(screen.queryByText(/규제지역 정보는 준비 중/)).toBeNull();
-    expect(screen.getByText("연 3.5%")).toBeTruthy();
+    expect(screen.getByText("연 3.50%")).toBeTruthy();
+    expect(screen.queryByText("KB국민")).toBeNull();
+    fireEvent.click(screen.getByText("나은행"));
+    expect(screen.getByText("연 3.90%")).toBeTruthy();
+    expect(screen.getByText(/2026년 11월 신규 대출 평균금리/)).toBeTruthy();
     expect(screen.getByText(/40% · 한도 2억/)).toBeTruthy();
   });
 
