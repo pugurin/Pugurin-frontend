@@ -480,24 +480,20 @@ export const s = StyleSheet.create({
     fontSize: 14,
     color: C.ink,
     height: 44,
-    borderWidth: 1,
-    borderColor: C.rule,
     borderRadius: 12,
     paddingHorizontal: 12,
-    backgroundColor: C.surface,
+    backgroundColor: C.face,
   },
   card: {
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.rule,
+    backgroundColor: C.face,
     borderRadius: 12,
     padding: 12,
   },
   rule: { height: 1, backgroundColor: C.rule },
   screen: { flex: 1, backgroundColor: C.bg },
-  link: { color: C.apartment, textDecorationLine: "underline" },
+  link: { color: C.accent, textDecorationLine: "underline" },
 });
-// 형광펜. 글자 아래쪽 40%에 머스터드를 깐다. 용어·용어사전처럼 "배울 거리"에만 쓴다
+// 형광펜. 글자 아래쪽 40%에 민트를 깐다. 용어·용어사전처럼 "배울 거리"에만 쓴다
 export function Highlight({ children }: { children: React.ReactNode }) {
   return (
     <View style={{ position: "relative" }}>
@@ -509,7 +505,7 @@ export function Highlight({ children }: { children: React.ReactNode }) {
           right: -1,
           bottom: 1,
           height: "42%",
-          backgroundColor: C.mustard,
+          backgroundColor: C.mint,
         }}
       />
       {children}

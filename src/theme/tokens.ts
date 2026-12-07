@@ -1,21 +1,26 @@
-// 풀린 색. 크림 종이 바탕 + 남색 잉크 + 머스터드 형광펜.
-// - 선택 상태(탭·칩·마커)는 남색 하나로 칠한다
-// - 머스터드는 용어·형광펜 전용. 선택이나 경고에 쓰지 않는다
+// 풀린 색 (C안, colorhunt 464B71·118AB2·7CD5C7·F2F2ED).
+// - 화면 바탕은 흰색, 카드·입력칸은 회백 면(face)으로 칠해 층을 나눈다
+// - 선택 상태(탭·칩)와 기본 버튼은 회남색(primary), 지도 마커와 링크·강조는 파랑(accent)
+// - 민트는 강조 카드 면과 용어 형광펜 전용
 // - 오르내림 색(rise·fall)은 숫자·그래프·화살표에만 쓰고 화면 배경에는 쓰지 않는다
 export const C = {
-  bg: "#FBF4E2",
-  bg2: "#F4EAD0",
+  bg: "#FFFFFF",
+  bg2: "#E9E9E3",
   surface: "#FFFFFF",
-  rule: "#E6DCC2",
-  ink: "#2E2F4F",
-  ink2: "#3E3F5E",
-  muted: "#5B5C78",
-  light: "#8D8EA6",
-  disabled: "#BDB9AA",
-  primary: "#2E2F4F",
-  // 용어 형광펜
-  mustard: "#F0A93A",
-  mustardWash: "#FBE2B0",
+  rule: "#E4E4DD",
+  ink: "#464B71",
+  ink2: "#50557C",
+  muted: "#6B6F8E",
+  light: "#9B9EB5",
+  disabled: "#C4C5CE",
+  primary: "#464B71",
+  // 카드·입력칸 면
+  face: "#F2F2ED",
+  // 지도 마커·링크·강조
+  accent: "#118AB2",
+  // 강조 카드 면과 용어 형광펜
+  mint: "#7CD5C7",
+  mintWash: "#E3F6F2",
   apartment: "#3E64A0",
   officetel: "#7B5A9E",
   villa: "#B0506B",
@@ -29,10 +34,10 @@ export const C = {
   greenRule: "#b7dbb3",
   brownWash: "#FBE8E6",
   brownInk: "#831A14",
-  // 시세 등락: 오르면 적갈색, 내리면 남청색 (국내 빨강·파랑 관례를 차분하게)
+  // 시세 등락: 오르면 적갈색, 내리면 파랑 (국내 빨강·파랑 관례를 차분하게)
   rise: "#B5533C",
-  fall: "#3F6497",
+  fall: "#118AB2",
 };
 export const FONT = "Pretendard";
-// 남색 얇은 테두리. 지도 위 버튼·칩·마커처럼 손으로 누르는 것에 쓴다
-export const LINE = { borderWidth: 1.5, borderColor: C.ink } as const;
+// 옅은 테두리. 지도 위 버튼·칩처럼 손으로 누르는 것에 쓴다
+export const LINE = { borderWidth: 1, borderColor: "#D5D6DF" } as const;
