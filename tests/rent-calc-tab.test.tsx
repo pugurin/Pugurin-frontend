@@ -31,12 +31,12 @@ afterEach(() => {
 });
 
 describe("메뉴바 내 집 계산 탭", () => {
-  it("용어사전과 더보기 사이에 있고, 누르면 접기 없이 계산기가 바로 펼쳐진다", async () => {
+  it("관심 매물과 더보기 사이에 있고, 누르면 접기 없이 계산기가 바로 펼쳐진다", async () => {
     render(<App />);
     const tabs = await screen.findAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual([
       "지도",
-      "용어사전",
+      "관심 매물",
       "내 집 계산",
       "더보기",
     ]);

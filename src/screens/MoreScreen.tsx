@@ -29,6 +29,7 @@ export function MoreScreen({
   onLogin,
   onAccount,
   onInterests,
+  onGlossary,
   interestCount,
   onNotifications,
   unreadCount = 0,
@@ -43,6 +44,8 @@ export function MoreScreen({
   onAccount?: () => void;
   // 관심 단지·관심 경매 목록. 로그인한 계정에 저장된다(로그인 전이면 App이 로그인 안내를 띄운다)
   onInterests?: (kind: "complex" | "auction") => void;
+  // 용어사전 화면 열기(메뉴바에서 빠져 지도 바로가기와 여기서 연다)
+  onGlossary?: () => void;
   interestCount?: { complex: number; auction: number };
   date?: string;
   mode: Mode;
@@ -203,6 +206,7 @@ export function MoreScreen({
           </Section>
         )}
         <Section title="용어">
+          {onGlossary && row("용어사전", onGlossary)}
           <View style={[s.between, { minHeight: 48 }]}>
             <T>로딩 중 용어 팁</T>
             <Switch
