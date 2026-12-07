@@ -30,6 +30,9 @@ var ZONE_COLOR = ${JSON.stringify(SCHOOL_ZONE_COLOR)};
 var REDEV_ZONE_COLOR = ${JSON.stringify(REDEVELOPMENT_COLOR)};
 var INK = ${JSON.stringify(C.ink)};
 var PAPER = ${JSON.stringify(C.bg)};
+var ACCENT = ${JSON.stringify(C.accent)};
+var MUTED = ${JSON.stringify(C.muted)};
+var MINT = ${JSON.stringify(C.mint)};
 var waiting = null;
 
 // SDK는 한 번만 넣고, 동시에 부른 쪽은 같은 결과를 기다린다
@@ -59,35 +62,37 @@ function addStyle() {
   var style = document.createElement('style');
   style.id = 'pugurin-map-style';
   style.textContent =
-    // 크림 바탕 + 남색 얇은 테두리. 선택(.sel)과 구·동(.region)은 남색으로 채운다
-    '.pg-marker{position:relative;border-radius:11px;border:1.5px solid ' + INK + ';padding:3px 9px 4px;background:' + PAPER + ';box-shadow:0 2px 6px rgba(46,47,79,.18);white-space:nowrap;cursor:pointer;font:600 13px/1.35 Pretendard,-apple-system,sans-serif;color:' + INK + ';text-align:center}' +
+    // 단지 가격: 파랑으로 채운 칸 + 흰 글자. 흰 칸인 학교·경매·재개발과 한눈에 갈리게 한다
+    // 선택(.sel)과 구·동(.region)은 회남색으로 채운다
+    '.pg-marker{position:relative;border-radius:11px;border:1.5px solid ' + ACCENT + ';padding:3px 9px 4px;background:' + ACCENT + ';box-shadow:0 2px 6px rgba(70,75,113,.22);white-space:nowrap;cursor:pointer;font:600 13px/1.35 Pretendard,-apple-system,sans-serif;color:' + PAPER + ';text-align:center}' +
     '.pg-marker .amount{font-size:15px;font-weight:800;letter-spacing:-.2px}' +
-    '.pg-marker .sub{font-size:11px;color:#5B5C78}' +
-    '.pg-marker:after{content:"";position:absolute;bottom:-5.5px;left:calc(50% - 4.5px);width:9px;height:9px;box-sizing:border-box;background:' + PAPER + ';border-right:1.5px solid ' + INK + ';border-bottom:1.5px solid ' + INK + ';transform:rotate(45deg)}' +
-    '.pg-marker.sel,.pg-marker.sel:after,.pg-marker.region,.pg-marker.region:after{background:' + INK + ';color:' + PAPER + '}' +
-    '.pg-marker.sel .sub,.pg-marker.region .sub{color:#C9CBE0}' +
+    '.pg-marker .sub{font-size:11px;color:#DDF1F8}' +
+    '.pg-marker:after{content:"";position:absolute;bottom:-5.5px;left:calc(50% - 4.5px);width:9px;height:9px;box-sizing:border-box;background:' + ACCENT + ';border-right:1.5px solid ' + ACCENT + ';border-bottom:1.5px solid ' + ACCENT + ';transform:rotate(45deg)}' +
+    '.pg-marker.sel,.pg-marker.sel:after,.pg-marker.region,.pg-marker.region:after{background:' + INK + ';border-color:' + INK + ';color:' + PAPER + '}' +
+    '.pg-marker.sel .sub,.pg-marker.region .sub{color:#E3F6F2}' +
     '.pg-marker.sel{transform:scale(1.08);z-index:2}' +
     '.pg-marker.region{border-radius:12px;padding:5px 11px 6px}' +
     '.pg-marker.region:after{display:none}.pg-marker.region .amount{padding:1px 0}' +
-    '.pg-marker.auction{border-color:var(--color);color:var(--color)}' +
-    // AI 추천: 가격 말풍선과 헷갈리지 않게 꼬리 없는 번호 원(머스터드, 퍼지는 링) + 남색 이름표로 그린다
+    '.pg-marker.auction{border-color:var(--color);color:var(--color);background:' + PAPER + '}' +
+    '.pg-marker.auction:after{border-color:var(--color);background:' + PAPER + '}' +
+    '.pg-marker.auction .sub{color:' + MUTED + '}' +
+    // AI 추천: 가격 말풍선과 헷갈리지 않게 꼬리 없는 번호 원(민트, 퍼지는 링) + 회남색 이름표로 그린다
     '.pg-pick{display:flex;align-items:center;padding:0;border:0;background:none;cursor:pointer;white-space:nowrap;font:600 12px/1.25 Pretendard,-apple-system,sans-serif}' +
-    '.pg-pick .num{position:relative;z-index:1;flex:none;width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:2.5px solid ' + INK + ';background:#F0A93A;color:' + INK + ';display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;animation:pg-pulse 1.8s ease-out infinite}' +
-    '.pg-pick .label{margin-left:-8px;padding:5px 11px 5px 14px;border-radius:0 999px 999px 0;background:' + INK + ';color:#fff;box-shadow:0 3px 8px rgba(46,47,79,.35)}' +
-    '.pg-pick .label b{color:#F0A93A;font-weight:800}' +
+    '.pg-pick .num{position:relative;z-index:1;flex:none;width:30px;height:30px;box-sizing:border-box;border-radius:50%;border:2.5px solid ' + INK + ';background:' + MINT + ';color:' + INK + ';display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:800;animation:pg-pulse 1.8s ease-out infinite}' +
+    '.pg-pick .label{margin-left:-8px;padding:5px 11px 5px 14px;border-radius:0 999px 999px 0;background:' + INK + ';color:#fff;box-shadow:0 3px 8px rgba(70,75,113,.35)}' +
+    '.pg-pick .label b{color:' + MINT + ';font-weight:800}' +
     '@media (prefers-reduced-motion:reduce){.pg-pick .num{animation:none}}' +
-    '@keyframes pg-pulse{0%{box-shadow:0 0 0 0 rgba(240,169,58,.65),0 3px 8px rgba(46,47,79,.35)}100%{box-shadow:0 0 0 12px rgba(240,169,58,0),0 3px 8px rgba(46,47,79,.35)}}' +
-    '.pg-marker.auction:after{border-color:var(--color)}' +
+    '@keyframes pg-pulse{0%{box-shadow:0 0 0 0 rgba(124,213,199,.65),0 3px 8px rgba(70,75,113,.35)}100%{box-shadow:0 0 0 12px rgba(124,213,199,0),0 3px 8px rgba(70,75,113,.35)}}' +
     '.pg-marker.auction.sel,.pg-marker.auction.sel:after{background:var(--color);color:#fff}' +
     // 재개발: 점선 테두리. 경계가 아니라 구역 대표 지점이라 점선으로 구분한다
-    '.pg-marker.redev{border:1.5px dashed var(--color);color:var(--color)}' +
+    '.pg-marker.redev{border:1.5px dashed var(--color);color:var(--color);background:' + PAPER + '}' +
     '.pg-marker.redev:after{display:none}' +
     '.pg-marker.redev .sub{color:' + INK + '}' +
     // 학교: 꼬리 없는 흰 칸. 20×20 배지 자리 가운데에 학교급 도형을 두고, 오른쪽에 줄인 이름을 쓴다
-    '.pg-marker.school{display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px 0 3px;border-radius:999px;border:1.5px solid ' + INK + ';background:' + PAPER + '}' +
+    '.pg-marker.school{display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px 0 3px;border-radius:999px;border:1.5px solid var(--color);background:' + PAPER + ';color:' + INK + '}' +
     '.pg-marker.school:after{display:none}' +
     '.pg-marker.school .badge{width:20px;height:20px;display:flex;align-items:center;justify-content:center}' +
-    '.pg-marker.school .shape{display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:' + INK + ';color:' + PAPER + ';font-size:10px;font-weight:700;line-height:1}' +
+    '.pg-marker.school .shape{display:flex;align-items:center;justify-content:center;box-sizing:border-box;background:var(--color);color:#fff;font-size:10px;font-weight:700;line-height:1}' +
     '.pg-marker.school .shape.circle{width:18px;height:18px;border-radius:50%}' +
     '.pg-marker.school .shape.square{width:16px;height:16px;border-radius:3px}' +
     '.pg-marker.school .shape.diamond{width:13px;height:13px;border-radius:2px;transform:rotate(45deg);font-size:9.5px}' +
@@ -99,7 +104,7 @@ function addStyle() {
     // 단지 마커 오른쪽 위 모서리의 경매 배지. 겹침 계산에는 넣지 않는다
     '.pg-marker .pg-tag{position:absolute;top:-10px;right:-10px;border:1.5px solid var(--tag);border-radius:999px;background:' + PAPER + ';color:var(--tag);padding:1px 5px;font:700 11px/1.3 Pretendard,-apple-system,sans-serif;cursor:pointer}' +
     '.pg-marker .pg-tag.on{background:var(--tag);color:#fff}' +
-    '.pg-marker.dot{width:14px;height:14px;padding:0;border:2px solid ' + PAPER + ';border-radius:50%;background:' + INK + ';box-shadow:0 1px 3px #0004}.pg-marker.dot:after{display:none}' +
+    '.pg-marker.dot{width:14px;height:14px;padding:0;border:2px solid ' + PAPER + ';border-radius:50%;background:' + ACCENT + ';box-shadow:0 1px 3px #0004}.pg-marker.dot:after{display:none}' +
     '.pg-measure{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none}';
   document.head.appendChild(style);
 }

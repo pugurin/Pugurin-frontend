@@ -17,6 +17,7 @@ import type { UserLocation } from "../map/userLocation";
 import { HAS_KAKAO } from "../map/kakaoRuntime";
 import { RoadviewModal } from "../roadview/RoadviewModal";
 import type { Repository } from "../api/repository";
+import { LEISURE_API } from "../api/repository";
 import type {
   Auction,
   BBox,
@@ -80,6 +81,8 @@ import { containsPoint, geometryBBox } from "../map/geometry";
 import { sheetStops } from "../components/sheetMotion";
 import type { Geometry } from "geojson";
 import { HospitalAreaContent } from "./HospitalAreaContent";
+import { LeisureExploreContent } from "./LeisureExploreContent";
+import { tooWide } from "../state/leisureExplore";
 import { AdSlot } from "../components/AdSlot";
 import {
   RedevelopmentContent,
@@ -275,6 +278,8 @@ export function MapHome({
     | { kind: "redev"; redev: Redevelopment; meta?: Meta; at?: LatLng }
     | { kind: "redevZone"; zone: RedevelopmentZone; meta?: Meta; at?: LatLng }
     | { kind: "region"; marker: RegionMarker }
+    // 볼거리 탐색. bbox: 찾은 범위(연 순간의 지도 화면)
+    | { kind: "leisure"; bbox: BBox }
     | {
         kind: "land";
         lat: number;
@@ -1169,6 +1174,17 @@ export function MapHome({
           (l) => l !== "other" || schoolList.some((x) => x.level === "other"),
         )
       : null;
+  // 볼거리 탐색은 샘플 모드이거나 서버 API를 켰을 때(EXPO_PUBLIC_LEISURE_API=on)만 버튼을 보인다
+  const leisureReady = repo.mode === "sample" || LEISURE_API;
+  // 볼거리 탐색: 지금 지도 화면 안을 찾는다. 너무 넓으면 확대하라고 알린다
+  const exploreLeisure = () => {
+    if (tooWide(camera.bbox)) {
+      notify("지도를 조금 더 확대하면 이 지역 볼거리를 찾아 드려요");
+      return;
+    }
+    setSelected({ kind: "leisure", bbox: camera.bbox });
+    setStage("half");
+  };
   const detailSheet = selected ? (
     <Sheet
       key={
@@ -1186,6 +1202,9 @@ export function MapHome({
                 ? `redevzone:${selected.zone.zone_id}`
                 : selected.kind === "land"
                 ? `land:${selected.lat},${selected.lng}`
+                : selected.kind === "leisure"
+                ? // 다시 찾아도 같은 시트를 쓴다(고른 업종 칩이 그대로 남게)
+                  "leisure"
                 : `region:${selected.marker.region_code}`
       }
       stage={desktop ? "full" : stage}
@@ -1249,6 +1268,13 @@ export function MapHome({
         />
       ) : selected.kind === "hospitals" ? (
         <HospitalAreaContent area={selected.area} meta={selected.meta} />
+      ) : selected.kind === "leisure" ? (
+        <LeisureExploreContent
+          repo={repo}
+          bbox={selected.bbox}
+          mapBBox={camera.bbox}
+          onSearchHere={exploreLeisure}
+        />
       ) : selected.kind === "redev" ? (
         <RedevelopmentContent
           r={selected.redev}
@@ -1380,7 +1406,7 @@ export function MapHome({
                   height: 44,
                   paddingHorizontal: 12,
                   borderRadius: 12,
-                  backgroundColor: C.mustardWash,
+                  backgroundColor: C.mintWash,
                 },
               ]}
             >
@@ -1510,7 +1536,7 @@ export function MapHome({
                     alignItems: "center",
                     justifyContent: "center",
                     borderRadius: 17,
-                    backgroundColor: C.mustardWash,
+                    backgroundColor: C.mintWash,
                   }}
                 >
                   <Icon name="ai" color={C.ink} />
@@ -1748,7 +1774,7 @@ export function MapHome({
                     borderRadius: 18,
                     borderWidth: 1.5,
                     borderColor: C.ink,
-                    backgroundColor: C.mustardWash,
+                    backgroundColor: C.mintWash,
                   },
                 ]}
               >
@@ -1843,6 +1869,19 @@ export function MapHome({
                 active={redevelopments}
                 onPress={() => onRedevelopments?.(!redevelopments)}
               />
+              {leisureReady && (
+                <>
+                  <View style={s.rule} />
+                  <RailBtn
+                    icon="leisure"
+                    label="볼거리"
+                    active={selected?.kind === "leisure"}
+                    onPress={() =>
+                      selected?.kind === "leisure" ? close() : exploreLeisure()
+                    }
+                  />
+                </>
+              )}
             </View>
             <View style={float}>
               <IconBtn
@@ -2458,5 +2497,5 @@ const float = {
   backgroundColor: C.bg,
   ...LINE,
   borderRadius: 14,
-  boxShadow: "0 2px 6px rgba(46,47,79,.16)",
+  boxShadow: "0 2px 6px rgba(70,75,113,.16)",
 };

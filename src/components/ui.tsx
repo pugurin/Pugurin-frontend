@@ -44,11 +44,19 @@ import {
   Construction,
   Briefcase,
   ArrowUpDown,
+  Ticket,
+  Monitor,
+  Mic,
+  Dices,
+  KeyRound,
+  CircleDot,
+  Target,
+  Phone,
   Calculator,
   type LucideIcon,
   Sparkles,
 } from "lucide-react-native";
-import { C, FONT, LINE } from "../theme/tokens";
+import { C, FONT, INPUT_BORDER, LINE } from "../theme/tokens";
 export const ICONS = {
   back: ArrowLeft,
   book: BookOpen,
@@ -85,6 +93,14 @@ export const ICONS = {
   redev: Construction,
   work: Briefcase,
   swap: ArrowUpDown,
+  leisure: Ticket,
+  pc_room: Monitor,
+  karaoke: Mic,
+  board_game: Dices,
+  escape_room: KeyRound,
+  billiards: CircleDot,
+  bowling: Target,
+  phone: Phone,
   calc: Calculator,
 };
 export type IconName = keyof typeof ICONS;
@@ -312,13 +328,16 @@ export function Section({
   title,
   children,
   right,
+  boxed,
 }: {
   title: string;
   children: React.ReactNode;
   right?: React.ReactNode;
+  // 흰 바탕 화면에서 칸을 회백 면으로 묶는다(단지 상세처럼 칸이 이어지는 화면)
+  boxed?: boolean;
 }) {
   return (
-    <View style={{ paddingVertical: 16, gap: 12 }}>
+    <View style={boxed ? s.box : { paddingVertical: 16, gap: 12 }}>
       <View style={s.between}>
         <T bold size={18}>
           {title}
@@ -484,23 +503,36 @@ export const s = StyleSheet.create({
     color: C.ink,
     height: 44,
     borderWidth: 1,
-    borderColor: C.rule,
+    borderColor: INPUT_BORDER,
     borderRadius: 12,
     paddingHorizontal: 12,
-    backgroundColor: C.surface,
+    backgroundColor: C.face,
   },
   card: {
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderColor: C.rule,
+    backgroundColor: C.face,
     borderRadius: 12,
     padding: 12,
   },
+  // 회백 면으로 묶은 칸. 칸 사이는 12px 띄운다
+  box: {
+    backgroundColor: C.face,
+    borderRadius: 14,
+    padding: 14,
+    marginTop: 12,
+    gap: 12,
+  },
+  // 보류·빈 자리 표시용 점선 칸
+  dashed: {
+    backgroundColor: C.surface,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: C.light,
+  },
   rule: { height: 1, backgroundColor: C.rule },
   screen: { flex: 1, backgroundColor: C.bg },
-  link: { color: C.apartment, textDecorationLine: "underline" },
+  link: { color: C.accent, textDecorationLine: "underline" },
 });
-// 형광펜. 글자 아래쪽 40%에 머스터드를 깐다. 용어·용어사전처럼 "배울 거리"에만 쓴다
+// 형광펜. 글자 아래쪽 40%에 민트를 깐다. 용어·용어사전처럼 "배울 거리"에만 쓴다
 export function Highlight({ children }: { children: React.ReactNode }) {
   return (
     <View style={{ position: "relative" }}>
@@ -512,7 +544,7 @@ export function Highlight({ children }: { children: React.ReactNode }) {
           right: -1,
           bottom: 1,
           height: "42%",
-          backgroundColor: C.mustard,
+          backgroundColor: C.mint,
         }}
       />
       {children}

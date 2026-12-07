@@ -20,7 +20,7 @@ export function TodayTermChip({
         backgroundColor: C.bg,
         ...LINE,
         borderRadius: open ? 16 : 20,
-        boxShadow: "0 2px 6px rgba(46,47,79,.16)",
+        boxShadow: "0 2px 6px rgba(70,75,113,.16)",
         overflow: "hidden",
       }}
     >

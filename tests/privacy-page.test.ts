@@ -98,4 +98,17 @@ describe("개인정보처리방침 페이지", () => {
     // 모든 주소를 index.html로 보내는 규칙보다 앞에 있어야 한다
     expect(privacy).toBeLessThan(sources.indexOf("/(.*)"));
   });
+  it("AI 도우미(Gemini)의 항목·보유 기간·국외 이전과 무료 등급 학습 사용을 적고, 따로 시행일을 둔다", () => {
+    expect(html).toContain("AI 도우미에 입력한 질문");
+    expect(html).toMatch(/<th>Google LLC\(Gemini API\)<\/th>/);
+    expect(html).toMatch(/Google LLC\(Gemini API, AI 도우미\)/);
+    // 회원 정보·기기 식별값·IP는 Gemini로 보내지 않는다(백엔드 agent_service)
+    expect(html).toMatch(/회원 정보·기기 식별값·IP 주소는 보내지 않/);
+    // 대화 기록은 Redis에 30분(백엔드 agent_store CONVERSATION_TTL_SECONDS)
+    expect(html).toMatch(/마지막 질문 뒤 30분이 지나면 자동으로 삭제/);
+    // 무료 등급은 Google이 학습·사람 검토에 쓸 수 있다(Gemini API 추가 약관)
+    expect(html).toMatch(/무료 등급[^<]*기계 학습[^<]*사람이 읽고 검토/);
+    expect(html).toMatch(/개인정보를 적지 마세요/);
+    expect(html).toMatch(/AI 도우미에 관한 내용[^<]*12월 7일에 알리고[^<]*12월 14일부터 시행/);
+  });
 });

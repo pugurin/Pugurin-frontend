@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { toPicks, type Recommendation } from "../src/api/agent";
 import { pickItems } from "../src/map/markers";
+import { C } from "../src/theme/tokens";
 import { markerState } from "../src/map/bridge";
 import { MapHome } from "../src/screens/MapHome";
 import { DEFAULT_FILTERS } from "../src/state/market";
@@ -143,6 +144,13 @@ describe("AI 추천 지도 표시", () => {
       expect(i.rank).toBeGreaterThan(0);
       expect(i.rank).toBeLessThan(1);
     }
+  });
+
+  it("추천 마커는 새 팔레트의 민트로 칠한다(파랑 단지 칸·회남색 선택과 갈리게)", () => {
+    const [item] = pickItems(toPicks(RECS));
+    expect(item.color).toBe(C.mint);
+    expect(item.color).not.toBe(C.accent);
+    expect(item.color).not.toBe(C.ink);
   });
 
   it("markerState sends picks to the runtime", () => {
