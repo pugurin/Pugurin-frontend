@@ -32,7 +32,7 @@ export const MARKER_COLOR: Record<Property, string> = {
   villa: "#B0506B",
   land: "#4F7A3A",
 };
-export const SELECTED_COLOR = "#2E2F4F";
+export const SELECTED_COLOR = "#118AB2";
 export const AUCTION_COLOR = "#B02A22";
 
 function price(v?: number | null) {
