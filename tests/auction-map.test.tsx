@@ -376,15 +376,18 @@ describe("경매 탭과 지도", () => {
     expect(onAuction).toHaveBeenCalledWith(false);
     expect(onFilters).toHaveBeenCalled();
   });
-  it("경매 탭에서 필터 칩과 목록 보기는 경매 목록을 연다", async () => {
+  it("실거래 지도에도 떠 있는 목록 보기 버튼은 없다", async () => {
+    const { moveTo } = setup();
+    await moveTo(14);
+    expect(screen.queryByText("목록 보기")).toBeNull();
+  });
+  it("경매 탭에서 필터 칩은 경매 목록을 열고, 떠 있는 목록 보기 버튼은 없다", async () => {
     const { onAuctionList, moveTo } = setup({ auction: true });
     await moveTo(14);
     const bbox = bboxFor(map.moves);
     fireEvent.click(screen.getByText("☷ 필터"));
     expect(onAuctionList).toHaveBeenLastCalledWith({ bbox });
-    fireEvent.click(screen.getByText("목록 보기"));
-    expect(onAuctionList).toHaveBeenCalledTimes(2);
-    expect(onAuctionList).toHaveBeenLastCalledWith({ bbox });
+    expect(screen.queryByText("목록 보기")).toBeNull();
   });
   it("지도를 다시 움직이면 이전 경매 요청을 취소한다", async () => {
     let first = true;

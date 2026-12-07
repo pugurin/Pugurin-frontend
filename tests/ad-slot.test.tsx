@@ -133,8 +133,8 @@ describe("작은 광고창 자리 (#129)", () => {
     setup({ schools: true });
     await moveMap();
     const legend = await screen.findByLabelText("학교 범례");
-    // 재기 전에는 기본 높이 58: 62 + 58 + 8
-    expect(getComputedStyle(legend).bottom).toBe("128px");
+    // 재기 전에는 기본 높이 58: 16 + 58 + 8
+    expect(getComputedStyle(legend).bottom).toBe("82px");
     // 글자를 키워 광고창이 90으로 커진 것처럼 레이아웃을 알린다
     const ad = screen.getByTestId("ad-slot-map") as any;
     act(() => {
@@ -143,11 +143,11 @@ describe("작은 광고창 자리 (#129)", () => {
       });
     });
     expect(getComputedStyle(screen.getByLabelText("학교 범례")).bottom).toBe(
-      "160px",
+      "114px",
     );
     fireEvent.click(screen.getByLabelText("광고 닫기"));
     expect(getComputedStyle(screen.getByLabelText("학교 범례")).bottom).toBe(
-      "62px",
+      "16px",
     );
   });
   it("오류 카드가 뜨면 지도 광고창을 숨긴다", async () => {
