@@ -1077,13 +1077,9 @@ export function MapHome({
     void markLocationAsked();
     if (allow) void locate();
   };
-  // 경매 탭에서는 필터·목록 버튼이 경매 목록을 연다. 경매 필터 시트는 목록 화면에 있다
+  // 경매 탭에서는 필터 버튼이 경매 목록을 연다. 경매 필터 시트는 목록 화면에 있다
   const openFilter = () =>
     auction ? onAuctionList?.({ bbox: camera.bbox }) : onFilter();
-  const openList = () =>
-    auction
-      ? onAuctionList?.({ bbox: camera.bbox })
-      : onList({ bbox: camera.bbox });
   // 경매 탭 안내. 준비 중도 오류 카드가 아닌 일반 안내로 띄운다(다시 시도 없음)
   const auctionNotice =
     !auction || outside
@@ -1768,13 +1764,6 @@ export function MapHome({
               />
             )}
           </View>
-          {!selected && (
-            <View style={{ position: "absolute", left: 12, bottom: 16 }}>
-              <Btn secondary small icon="list" onPress={openList}>
-                목록 보기
-              </Btn>
-            </View>
-          )}
           {busy ? (
             <View
               style={{
@@ -1937,8 +1926,8 @@ export function MapHome({
                 left: 12,
                 // 오른쪽 버튼 묶음 폭만큼 비워, 짧은 화면에서도 닫기 버튼이 그 아래 깔리지 않게 한다
                 right: AD_RIGHT,
-                // 목록 보기·내 위치 버튼(높이 38) 위에 띄워 지도 조작을 가리지 않는다
-                bottom: 62,
+                // 오른쪽 내 위치 버튼과 같은 높이의 바닥에 둔다(오른쪽 버튼 묶음 폭은 비워 둠)
+                bottom: 16,
                 alignItems: "center",
               }}
             >
@@ -1961,8 +1950,8 @@ export function MapHome({
               style={{
                 position: "absolute",
                 left: 12,
-                // 목록 보기 버튼(높이 38) 위, 광고창이 있으면 그 위에 둔다
-                bottom: selected ? 16 : mapAd ? 62 + adHeight + 8 : 62,
+                // 바닥에 두고, 광고창이 있으면 그 위에 둔다
+                bottom: !selected && mapAd ? 16 + adHeight + 8 : 16,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 8,
