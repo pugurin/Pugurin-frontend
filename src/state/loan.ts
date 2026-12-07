@@ -34,11 +34,29 @@ export function maxLtv(c: LoanCriteria): number {
   return LTV_TABLE[key][c.regulated ? 1 : 0];
 }
 
-// 기간별 연 금리(%). 백엔드가 은행 금리를 주기 전까지 쓰는 예시값
 export const LOAN_TERMS = [30, 40, 50] as const;
 export type LoanTerm = (typeof LOAN_TERMS)[number];
 export type LoanRates = Record<LoanTerm, number>;
-export const SAMPLE_RATES: LoanRates = { 30: 4.0, 40: 4.1, 50: 4.2 };
+
+// 은행별 주담대 금리. rate는 그 달 신규취급 평균금리(%)이고 30년 만기에 쓴다
+export type BankRate = { id: string; name: string; rate: number };
+// 은행연합회 공시 2026년 10월 신규취급 평균 (세계일보 2026-11-27 인용).
+// 백엔드가 금감원 금융상품통합비교공시 등에서 받아 주기 전까지 쓰는 값이다
+export const BANK_RATES_ASOF = "2026년 10월";
+export const BANK_RATES: BankRate[] = [
+  { id: "avg", name: "5대 은행 평균", rate: 5.12 },
+  { id: "kb", name: "KB국민", rate: 4.95 },
+  { id: "shinhan", name: "신한", rate: 5.14 },
+  { id: "hana", name: "하나", rate: 5.44 },
+  { id: "woori", name: "우리", rate: 4.86 },
+  { id: "nh", name: "NH농협", rate: 5.19 },
+];
+// 공시 평균은 만기 구분이 없어 40·50년은 10년마다 0.1%p씩 더해 어림한다 (임시값)
+export const TERM_PREMIUM = 0.1;
+export function termRates(rate: number): LoanRates {
+  const r = (y: LoanTerm) => +(rate + ((y - 30) / 10) * TERM_PREMIUM).toFixed(2);
+  return { 30: r(30), 40: r(40), 50: r(50) };
+}
 
 // 원리금균등상환 월납입금(원). 금리 0이면 원금만 나눈다
 export function monthlyPayment(

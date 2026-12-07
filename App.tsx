@@ -31,7 +31,7 @@ import {
   type Recent,
 } from "./src/state/storage";
 import { C } from "./src/theme/tokens";
-import { Icon, StateCard, T, s } from "./src/components/ui";
+import { Btn, Header, Icon, StateCard, T, s } from "./src/components/ui";
 import { MapHome, type AuctionFocus, type Focus } from "./src/screens/MapHome";
 import { FilterScreen } from "./src/screens/FilterScreen";
 import { WebSearch } from "./src/components/WebSearch";
@@ -126,9 +126,12 @@ type Route =
       term: Term;
       map: boolean;
       badge?: string;
-      returnTo?: "matching";
+      // 닫으면 돌아갈 화면(짝 맞추기·용어사전)
+      returnTo?: "matching" | "glossary";
     }
   | { kind: "terms"; name: TermKind }
+  // 용어사전. 메뉴바에서 빠져 지도 바로가기·더보기에서 화면으로 연다
+  | { kind: "glossary" }
   | { kind: "date" }
   | { kind: "interests"; tab: InterestKind }
   | { kind: "notifications" }
@@ -197,7 +200,7 @@ export default function App() {
   const [mode, setMode] = useState<Mode>(
     process.env.EXPO_PUBLIC_DATA_MODE === "sample" ? "sample" : "api",
   );
-  const [tab, setTab] = useState<"map" | "glossary" | "rent" | "more">("map");
+  const [tab, setTab] = useState<"map" | "interests" | "rent" | "more">("map");
   const [route, setRoute] = useState<Route | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   // 지도 경매 탭
@@ -286,8 +289,8 @@ export default function App() {
       } else if (route && route.kind !== "search") {
         e.preventDefault();
         setRoute(
-          route.kind === "term" && route.returnTo === "matching"
-            ? { kind: "matching" }
+          route.kind === "term" && route.returnTo
+            ? { kind: route.returnTo }
             : null,
         );
       }
@@ -473,8 +476,8 @@ export default function App() {
       }
       if (route) {
         setRoute(
-          route.kind === "term" && route.returnTo === "matching"
-            ? { kind: "matching" }
+          route.kind === "term" && route.returnTo
+            ? { kind: route.returnTo }
             : null,
         );
         return true;
@@ -732,6 +735,21 @@ export default function App() {
         onBack={() => setRoute(null)}
       />
     );
+  if (route?.kind === "glossary")
+    overlay = (
+      <GlossaryScreen
+        terms={terms}
+        loading={termsLoading}
+        error={termsError}
+        onRetry={() => setTermsRetry((x) => x + 1)}
+        onTerm={(term) =>
+          setRoute({ kind: "term", term, map: false, returnTo: "glossary" })
+        }
+        today={todayEnabled ? learning : undefined}
+        onToday={() => setRoute({ kind: "matching" })}
+        onBack={() => setRoute(null)}
+      />
+    );
   if (route?.kind === "term")
     overlay = (
       <TermDetail
@@ -739,7 +757,7 @@ export default function App() {
         returnMap={route.map}
         badge={route.badge}
         onBack={() => {
-          setRoute(route.returnTo === "matching" ? { kind: "matching" } : null);
+          setRoute(route.returnTo ? { kind: route.returnTo } : null);
           if (route.map) setTab("map");
         }}
       />
@@ -1005,7 +1023,7 @@ export default function App() {
                     filters={filters}
                     onFilters={setFilters}
                     onSearch={() => setRoute({ kind: "search" })}
-                    onGlossary={() => setTab("glossary")}
+                    onGlossary={() => setRoute({ kind: "glossary" })}
                     interactionBlocked={!!popup || !!route || tab !== "map"}
                     onFilter={() => setRoute({ kind: "filter" })}
                     onList={(args) =>
@@ -1057,19 +1075,38 @@ export default function App() {
                     }
                   />
                 </View>
-                {tab === "glossary" && (
-                  <GlossaryScreen
-                    terms={terms}
-                    loading={termsLoading}
-                    error={termsError}
-                    onRetry={() => setTermsRetry((x) => x + 1)}
-                    onTerm={(term) =>
-                      setRoute({ kind: "term", term, map: false })
-                    }
-                    today={todayEnabled ? learning : undefined}
-                    onToday={() => setRoute({ kind: "matching" })}
-                  />
-                )}
+                {tab === "interests" &&
+                  (session ? (
+                    <InterestsScreen
+                      repo={repo}
+                      initialTab="complex"
+                      title="관심 매물"
+                      unit={unit}
+                      onComplex={openComplex}
+                      onAuction={showAuction}
+                    />
+                  ) : (
+                    // 관심 목록은 계정에 저장돼 로그인 전에는 안내만 둔다
+                    <View style={s.screen}>
+                      <Header title="관심 매물" />
+                      <View
+                        style={{ padding: 24, gap: 12, alignItems: "center" }}
+                      >
+                        <Icon name="star" size={28} color={C.light} />
+                        <T size={18} bold>
+                          관심 매물은 로그인하면 볼 수 있어요
+                        </T>
+                        <T size={14} color={C.muted} style={{ textAlign: "center" }}>
+                          관심 단지·경매를 담아 두고, 단지끼리 비교할 수 있어요
+                        </T>
+                        {auth && (
+                          <Btn small onPress={() => setRoute({ kind: "login" })}>
+                            로그인 · 회원가입
+                          </Btn>
+                        )}
+                      </View>
+                    </View>
+                  ))}
                 {tab === "rent" && <RentCalcScreen />}
                 {tab === "more" && (
                   <MoreScreen
@@ -1084,6 +1121,7 @@ export default function App() {
                         : askLogin(kind)
                     }
                     interestCount={interests.count}
+                    onGlossary={() => setRoute({ kind: "glossary" })}
                     onNotifications={() => setRoute({ kind: "notifications" })}
                     unreadCount={unread.count}
                     mode={mode}
@@ -1131,7 +1169,7 @@ export default function App() {
                 {(
                   [
                     ["map", "지도", "map"],
-                    ["glossary", "용어사전", "book"],
+                    ["interests", "관심 매물", "star"],
                     ["rent", "내 집 계산", "calc"],
                     ["more", "더보기", "more"],
                   ] as const

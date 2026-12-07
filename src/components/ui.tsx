@@ -44,6 +44,14 @@ import {
   Construction,
   Briefcase,
   ArrowUpDown,
+  Ticket,
+  Monitor,
+  Mic,
+  Dices,
+  KeyRound,
+  CircleDot,
+  Target,
+  Phone,
   Calculator,
   type LucideIcon,
 } from "lucide-react-native";
@@ -83,6 +91,14 @@ export const ICONS = {
   redev: Construction,
   work: Briefcase,
   swap: ArrowUpDown,
+  leisure: Ticket,
+  pc_room: Monitor,
+  karaoke: Mic,
+  board_game: Dices,
+  escape_room: KeyRound,
+  billiards: CircleDot,
+  bowling: Target,
+  phone: Phone,
   calc: Calculator,
 };
 export type IconName = keyof typeof ICONS;
@@ -292,12 +308,13 @@ export function Header({
   action,
 }: {
   title: string;
-  onBack: () => void;
+  // 없으면 뒤로 가기 버튼을 빼고 제목만 둔다(메뉴바 탭 화면)
+  onBack?: () => void;
   action?: React.ReactNode;
 }) {
   return (
     <View style={s.header}>
-      <IconBtn name="back" label="뒤로 가기" onPress={onBack} />
+      {onBack && <IconBtn name="back" label="뒤로 가기" onPress={onBack} />}
       <T size={21} bold style={{ flex: 1 }} accessibilityRole="header">
         {title}
       </T>
