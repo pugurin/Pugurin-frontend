@@ -732,7 +732,7 @@ export function ComplexContent({
                 </Chip>
               ))}
             </View>
-            <T size={13} color={C.light}>
+            <T size={13} color={C.muted}>
               {a
                 ? `${areaLabel(
                     {
@@ -777,7 +777,7 @@ export function ComplexContent({
                 <T bold size={24}>
                   {priceSummary}
                 </T>
-                <T size={12} color={C.light}>
+                <T size={12} color={C.muted}>
                   선택한 평형 · 최근 {TREND_MONTHS / 12}년 · 거래{" "}
                   {(selectedStats?.transaction_count ?? 0).toLocaleString()}건
                 </T>
@@ -790,7 +790,7 @@ export function ComplexContent({
                 metric={metric}
               />
             ) : (
-              <T size={14} color={C.light}>
+              <T size={14} color={C.muted}>
                 {statsError
                   ? "시세 통계를 불러오지 못했어요"
                   : "시세 추이를 불러오는 중…"}
@@ -947,7 +947,7 @@ export function ComplexContent({
                       </View>
                     ))
                   ) : (
-                    <T size={14} color={C.light}>
+                    <T size={14} color={C.muted}>
                       필지 정보를 확보한 뒤 용도지역을 보여드릴 수 있어요.
                     </T>
                   )}

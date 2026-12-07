@@ -1,6 +1,7 @@
 // 풀린 색 (C안, colorhunt 464B71·118AB2·7CD5C7·F2F2ED).
 // - 화면 바탕은 흰색, 카드·입력칸은 회백 면(face)으로 칠해 층을 나눈다
-// - 선택 상태(탭·칩)와 기본 버튼은 회남색(primary), 지도 마커와 링크·강조는 파랑(accent)
+// - 선택 상태(탭·칩·마커)와 기본 버튼은 회남색(primary), 지도 마커와 링크·강조는 파랑(accent)
+// - 파랑은 팔레트 118AB2보다 한 단계 진하게 쓴다. 흰 바탕 글자·파랑 칸 흰 글자 모두 4.5:1을 넘기려고
 // - 민트는 강조 카드 면과 용어 형광펜 전용
 // - 오르내림 색(rise·fall)은 숫자·그래프·화살표에만 쓰고 화면 배경에는 쓰지 않는다
 export const C = {
@@ -17,7 +18,7 @@ export const C = {
   // 카드·입력칸 면
   face: "#F2F2ED",
   // 지도 마커·링크·강조
-  accent: "#118AB2",
+  accent: "#0B7194",
   // 강조 카드 면과 용어 형광펜
   mint: "#7CD5C7",
   mintWash: "#E3F6F2",
@@ -36,8 +37,10 @@ export const C = {
   brownInk: "#831A14",
   // 시세 등락: 오르면 적갈색, 내리면 파랑 (국내 빨강·파랑 관례를 차분하게)
   rise: "#B5533C",
-  fall: "#118AB2",
+  fall: "#0B7194",
 };
 export const FONT = "Pretendard";
 // 옅은 테두리. 지도 위 버튼·칩처럼 손으로 누르는 것에 쓴다
 export const LINE = { borderWidth: 1, borderColor: "#D5D6DF" } as const;
+// 입력칸 테두리. 흰 바탕·회백 면 모두에서 3:1을 넘겨 누를 자리가 보이게 한다
+export const INPUT_BORDER = "#868AA2";

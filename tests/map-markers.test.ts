@@ -5,6 +5,7 @@ import {
   markerLines,
   schoolItems,
 } from "../src/map/markers";
+import { C } from "../src/theme/tokens";
 import type {
   Auction,
   ComplexMarker,
@@ -166,11 +167,11 @@ describe("단지 마커 대표 평형(typical)", () => {
 });
 
 describe("런타임에 넘기는 마커", () => {
-  it("선택된 마커는 파랑과 가장 높은 우선순위를 가진다", () => {
+  it("선택된 마커는 회남색과 가장 높은 우선순위를 가진다", () => {
     const [r, c] = markerItems([region, complex({})], "apartment", "평", "c1");
     expect(c).toMatchObject({
       id: "c1",
-      color: "#118AB2",
+      color: "#464B71",
       rank: 0,
       lat: 35.15,
       lng: 129.14,
@@ -310,18 +311,22 @@ describe("경매 마커", () => {
       lng: 129.14,
     });
   });
-  it("묶음을 선택하면 파랑과 가장 높은 우선순위를 가진다", () => {
+  it("묶음을 선택하면 회남색과 가장 높은 우선순위를 가진다", () => {
     const [g] = auctionItems(
       [a1, { ...a1, id: "a3" }],
       [complexMarker("c1")],
       "auction-group:c1",
       today,
     );
-    expect(g).toMatchObject({ color: "#118AB2", rank: 0 });
+    expect(g).toMatchObject({ color: "#464B71", rank: 0 });
   });
-  it("선택된 경매는 파랑과 가장 높은 우선순위를 가진다", () => {
+  it("선택된 경매는 고르지 않은 단지 가격 마커(파랑 칸)와 다른 색이다", () => {
     const [a] = auctionItems([a1], [], "auction:a1", today);
-    expect(a).toMatchObject({ color: "#118AB2", rank: 0 });
+    expect(a.color).not.toBe(C.accent);
+  });
+  it("선택된 경매는 회남색과 가장 높은 우선순위를 가진다", () => {
+    const [a] = auctionItems([a1], [], "auction:a1", today);
+    expect(a).toMatchObject({ color: "#464B71", rank: 0 });
   });
   it("경매는 실거래보다 뒤에, 서버 순서대로 자리를 잡는다", () => {
     const [first, second] = auctionItems([a1, a2], [], null, today);

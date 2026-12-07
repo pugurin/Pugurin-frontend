@@ -51,7 +51,7 @@ function SchoolRow({
             .join(" · ")}
         </T>
       </View>
-      <T size={13} color={homepage ? C.brownInk : C.light}>
+      <T size={13} color={homepage ? C.brownInk : C.muted}>
         {homepage ? "홈페이지 ↗" : "홈페이지 없음"}
       </T>
     </>
@@ -107,14 +107,14 @@ export function NearbySchoolsSection({
   const hasZone = schools != null && schools.assigned_elementary !== undefined;
   const assigned = schools?.assigned_elementary ?? null;
   const empty = (
-    <T size={14} color={C.light} style={{ paddingVertical: 8 }}>
+    <T size={14} color={C.muted} style={{ paddingVertical: 8 }}>
       {radius ? `${radius} 안에 없어요` : "근처에 없어요"}
     </T>
   );
   return (
     <Section boxed title="주변 학교">
       {!schools ? (
-        <T size={14} color={C.light}>
+        <T size={14} color={C.muted}>
           주변 학교를 불러오는 중…
         </T>
       ) : (
@@ -127,7 +127,7 @@ export function NearbySchoolsSection({
               {assigned ? (
                 <SchoolRow school={assigned} assigned />
               ) : (
-                <T size={14} color={C.light} style={{ paddingVertical: 8 }}>
+                <T size={14} color={C.muted} style={{ paddingVertical: 8 }}>
                   학구도에서 배정 학교를 찾지 못했어요
                 </T>
               )}

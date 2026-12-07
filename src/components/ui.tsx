@@ -55,7 +55,7 @@ import {
   Calculator,
   type LucideIcon,
 } from "lucide-react-native";
-import { C, FONT, LINE } from "../theme/tokens";
+import { C, FONT, INPUT_BORDER, LINE } from "../theme/tokens";
 export const ICONS = {
   back: ArrowLeft,
   book: BookOpen,
@@ -500,6 +500,8 @@ export const s = StyleSheet.create({
     fontSize: 14,
     color: C.ink,
     height: 44,
+    borderWidth: 1,
+    borderColor: INPUT_BORDER,
     borderRadius: 12,
     paddingHorizontal: 12,
     backgroundColor: C.face,
