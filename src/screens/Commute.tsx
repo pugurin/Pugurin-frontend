@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import type { Repository } from "../api/repository";
 import type { TransitResult, TransitRoute } from "../api/transit";
@@ -94,17 +94,30 @@ function LegBar({ route }: { route: TransitRoute }) {
 export function CommuteSection({
   repo,
   home,
+  complexId,
 }: {
   repo: Repository;
   home: Place;
+  complexId?: string;
 }) {
   const commute = useCommute();
-  const workplace = commute?.workplace ?? null;
+  // AI 추천 카드로 연 단지면 AI가 찾은 장소까지(저장한 직장이 없어도) 보여 준다
+  const ai =
+    complexId && commute?.aiPlace?.complexId === complexId
+      ? commute.aiPlace.place
+      : null;
+  const workplace = ai ?? commute?.workplace ?? null;
   const { result, error, loading } = useTransit(
     repo,
     workplace && home,
     workplace,
   );
+  // 부모가 그릴 때마다 함수가 새로 만들어져도 칸을 닫을 때만 비우도록 최신 함수를 ref로 든다
+  const clearAi = useRef(commute?.clearAiPlace);
+  clearAi.current = commute?.clearAiPlace;
+  useEffect(() => {
+    if (ai) return () => clearAi.current?.();
+  }, [ai]);
   if (!commute) return null;
   const best = result?.routes[0];
   const status = loading
@@ -129,7 +142,9 @@ export function CommuteSection({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`${workplace.name}까지 ${status}. 경로 자세히 보기`}
-          onPress={() => commute.openRoute(home)}
+          onPress={() =>
+            ai ? commute.openRoute(home, ai) : commute.openRoute(home)
+          }
           style={[s.card, { gap: 8 }]}
         >
           <View style={[s.row, { gap: 6 }]}>
@@ -159,6 +174,11 @@ export function CommuteSection({
             </T>
           )}
         </Pressable>
+      )}
+      {ai && (
+        <T size={12} color={C.light}>
+          AI 추천에서 찾은 장소 기준이에요
+        </T>
       )}
       {repo.mode === "sample" && workplace && (
         <T size={12} color={C.light}>
@@ -290,14 +310,17 @@ function RouteCard({
 export function CommuteScreen({
   repo,
   home,
+  place,
   onBack,
 }: {
   repo: Repository;
   home: Place;
+  // 저장한 직장 대신 쓸 곳(AI 추천에서 찾은 장소)
+  place?: Place;
   onBack: () => void;
 }) {
   const commute = useCommute();
-  const workplace = commute?.workplace ?? null;
+  const workplace = place ?? commute?.workplace ?? null;
   const [toWork, setToWork] = useState(true);
   const [open, setOpen] = useState(0);
   const [retry, setRetry] = useState(0);
@@ -307,8 +330,14 @@ export function CommuteScreen({
   useEffect(() => setOpen(0), [result]);
   const pick = () => commute?.pickWorkplace(home);
   const homeRow = <PlaceRow icon="home" label="집" place={home} />;
+  // AI 장소로 열었으면 저장한 직장을 바꾸거나 지우지 않게 한다
   const workRow = workplace && (
-    <PlaceRow icon="work" label="직장" place={workplace} onPress={pick} />
+    <PlaceRow
+      icon="work"
+      label={place ? "AI 추천 장소" : "직장"}
+      place={workplace}
+      onPress={place ? undefined : pick}
+    />
   );
   return (
     <View style={s.screen}>
@@ -373,14 +402,16 @@ export function CommuteScreen({
             <T size={12} color={C.light}>
               {PRIVACY}
             </T>
-            <Btn
-              small
-              secondary
-              icon="close"
-              onPress={() => commute?.clearWorkplace()}
-            >
-              직장 지우기
-            </Btn>
+            {!place && (
+              <Btn
+                small
+                secondary
+                icon="close"
+                onPress={() => commute?.clearWorkplace()}
+              >
+                직장 지우기
+              </Btn>
+            )}
           </>
         )}
       </ScrollView>

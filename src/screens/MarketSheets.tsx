@@ -891,6 +891,7 @@ export function ComplexContent({
                 </Section>
                 <CommuteSection
                   repo={repo}
+                  complexId={complex.id}
                   home={{
                     name: complex.name,
                     address: complex.address,

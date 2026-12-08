@@ -5,6 +5,15 @@ import { AUCTIONS, COMPLEXES, TRANSACTIONS } from "./fixtures";
 import type { Deal, Envelope, Filters } from "./types";
 import { changeDeal, changeProperty, formatPrice } from "../state/market";
 
+// 기준 장소(직장 등)까지 걸리는 시간. 걷기는 직선거리로 어림한 값이다
+export type AgentCommute = {
+  place_name: string;
+  place_lat: number;
+  place_lng: number;
+  mode: "transit" | "walk";
+  minutes: number;
+  transfer_count: number | null;
+};
 export type ComplexRecommendation = {
   kind: "complex";
   complex_id: string;
@@ -22,6 +31,10 @@ export type ComplexRecommendation = {
     floor: number | null;
     contract_date: string;
   };
+  // 기준 장소를 말했을 때만 온다
+  commute?: AgentCommute | null;
+  // 조건에 맞는 거래가 없어 넓혀 찾았으면 "이 조건 거래 없음 · 가격 범위를 30% 넓혀 찾았어요"
+  note?: string | null;
 };
 export type AuctionRecommendation = {
   kind: "auction";
@@ -50,6 +63,8 @@ export type AgentReply = {
   recommendations: Recommendation[];
   needs_more_info: boolean;
   applied_conditions: AppliedConditions;
+  // 이번 답이 기준으로 삼은 장소(직장 등). 예전 백엔드는 보내지 않는다
+  place?: { name: string; lat: number; lng: number } | null;
 };
 // not_ready: 백엔드에 아직 없음(404) / unavailable: AI 장애·키 없음(503) / rate_limited: 질문 한도 초과(429)
 export type AgentFailure = {
@@ -94,6 +109,8 @@ const AREA_WORDS = [
   "센텀",
 ];
 const LAND_WORDS = ["땅", "토지"];
+// 샘플 모드의 기준 장소(직장)
+const SAMPLE_PLACE = { name: "해운대역(샘플)", lat: 35.163, lng: 129.1588 };
 
 function sampleComplex(i: number): ComplexRecommendation {
   const c = COMPLEXES[i];
@@ -165,6 +182,36 @@ export function sampleAgentReply(
           "샘플 응답이에요. 어느 지역에서, 예산은 어느 정도로 찾으세요? 예: 해운대 5억 이하 아파트",
         recommendations: [],
         needs_more_info: true,
+      },
+    };
+  // "해운대역에서 대중교통 30분"처럼 시간을 말하면 샘플 직장까지 시간을 붙인다
+  const minutes = /(\d+)\s*분/.exec(message);
+  if (minutes)
+    return {
+      data: {
+        conversation_id,
+        reply: `샘플 응답이에요. ${SAMPLE_PLACE.name}에서 대중교통 ${minutes[1]}분 안쪽 아파트 2곳을 골랐어요.`,
+        recommendations: [0, 1].map((i) => ({
+          ...sampleComplex(i),
+          commute: {
+            place_name: SAMPLE_PLACE.name,
+            place_lat: SAMPLE_PLACE.lat,
+            place_lng: SAMPLE_PLACE.lng,
+            mode: "transit" as const,
+            minutes: 12 + i * 7,
+            transfer_count: i,
+          },
+        })),
+        needs_more_info: false,
+        applied_conditions: {
+          region: SAMPLE_PLACE.name,
+          property_type: "apartment",
+          deal_type: "sale",
+          near_place: SAMPLE_PLACE.name,
+          commute_mode: "transit",
+          commute_minutes_max: Number(minutes[1]),
+        },
+        place: SAMPLE_PLACE,
       },
     };
   return {

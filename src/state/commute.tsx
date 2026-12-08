@@ -30,7 +30,12 @@ export type CommuteApi = {
   pickWorkplace: (home?: Place) => void;
   // 기기에 저장한 직장을 지운다
   clearWorkplace: () => void;
-  openRoute: (home: Place) => void;
+  // 길찾기 화면을 연다. place를 주면 저장한 직장 대신 그곳까지(AI 추천에서 찾은 장소)
+  openRoute: (home: Place, place?: Place) => void;
+  // AI 추천 카드로 연 단지에만 쓰는 기준 장소. 저장하지 않으며 그 단지 상세에서만 보인다
+  aiPlace?: { complexId: string; place: Place } | null;
+  // AI 장소로 보던 단지 상세를 닫으면 비운다. 그다음 다시 열 때는 저장한 직장 기준으로 돌아간다
+  clearAiPlace?: () => void;
 };
 const CommuteContext = createContext<CommuteApi | null>(null);
 export const CommuteProvider = CommuteContext.Provider;
