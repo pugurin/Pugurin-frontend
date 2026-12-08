@@ -91,11 +91,14 @@ describe("샘플 모드", () => {
     const second = sampleLeisurePlaces(BOX, [], 10, 10);
     expect(second.items[0].id).toBe(all.items[10].id);
   });
-  it("실제 모드에서 LEISURE_API가 꺼져 있으면 부르지 않고 null", async () => {
-    const fetcher = vi.fn();
+  it("실제 모드에서는 스위치 없이 서버 /leisure/places를 부른다", async () => {
+    const body = { data: { items: [], total: 0, offset: 0 }, meta: {} };
+    const fetcher = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
     const repo = new Repository("api", new ApiClient("http://x/api/v1", "d", fetcher as any));
-    expect(await repo.leisurePlaces(BOX, [], 0, 10)).toBeNull();
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(await repo.leisurePlaces(BOX, ["bowling"], 0, 10)).not.toBeNull();
+    const url = String((fetcher.mock.calls[0] as any[])[0]);
+    expect(url).toContain("http://x/api/v1/leisure/places?");
+    expect(url).toContain("kind=bowling");
   });
 });
 

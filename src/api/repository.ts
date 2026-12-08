@@ -562,7 +562,7 @@ export class Repository {
       signal,
     );
   }
-  // 단지 주변 놀거리 개수(카카오). LEISURE_API가 꺼져 있으면 실제 모드는 null(준비 중)이다
+  // 단지 주변 놀거리 개수(카카오)
   leisure(
     complexId: string,
     signal?: AbortSignal,
@@ -572,13 +572,12 @@ export class Repository {
         data: sampleLeisure(complexId),
         meta: SCHOOL_META,
       });
-    if (!LEISURE_API) return Promise.resolve(null);
     return this.client.get<Leisure>(
       `/complexes/${encodeURIComponent(complexId)}/leisure`,
       signal,
     );
   }
-  // 지도 화면 안 놀거리 목록(볼거리 탐색). LEISURE_API가 꺼져 있으면 실제 모드는 null(준비 중)이다
+  // 지도 화면 안 놀거리 목록(볼거리 탐색)
   leisurePlaces(
     bbox: BBox,
     kinds: LeisureKind[],
@@ -591,7 +590,6 @@ export class Repository {
         data: sampleLeisurePlaces(bbox, kinds, offset, limit),
         meta: { ...SCHOOL_META, source_attribution: "샘플 데이터" },
       });
-    if (!LEISURE_API) return Promise.resolve(null);
     const q = new URLSearchParams({
       bbox: bbox.join(","),
       offset: String(offset),
@@ -941,9 +939,6 @@ function distanceM(lat1: number, lng1: number, lat2: number, lng2: number) {
 
 // 서버에 /complexes/{id}/stations가 생기면 true
 export const STATIONS_API = false;
-// 서버에 /complexes/{id}/leisure가 배포될 때까지 실제 API 모드에서는 EXPO_PUBLIC_LEISURE_API=on일 때만 부른다
-// (대중교통 길찾기의 EXPO_PUBLIC_TRANSIT와 같은 방식)
-export const LEISURE_API = process.env.EXPO_PUBLIC_LEISURE_API === "on";
 
 // 샘플 값이 단지마다 달라지도록 id로 고정된 수를 만든다
 function seeded(id: string, salt: number) {

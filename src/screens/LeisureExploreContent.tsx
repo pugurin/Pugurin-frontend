@@ -51,7 +51,7 @@ export function LeisureExploreContent({
   // "더 보기"가 실패했을 때 버튼 위에 보이는 안내. 버튼을 다시 누르면 다시 부른다
   const [moreError, setMoreError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // 실제 API 모드에서 LEISURE_API가 꺼져 있으면 null이 온다
+  // 서버에 아직 API가 없으면(404) 준비 중으로 보인다
   const [notReady, setNotReady] = useState(false);
   const [retry, setRetry] = useState(0);
   const pending = useRef<AbortController | null>(null);
@@ -98,7 +98,7 @@ export function LeisureExploreContent({
       })
       .catch((e) => {
         if (!current()) return;
-        // 플래그를 켰는데 서버에 아직 API가 없으면(404) 오류 대신 준비 중으로 보인다
+        // 서버에 아직 API가 없으면(404) 오류 대신 준비 중으로 보인다
         if (e?.code === "RESOURCE_NOT_FOUND") return setNotReady(true);
         setError(e?.message ?? "볼거리를 불러오지 못했어요");
       })
