@@ -8,11 +8,17 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { MapHome } from "../src/screens/MapHome";
+import {
+  INTERSTITIAL_DELAY_MS,
+  MapHome,
+  interstitialShown,
+} from "../src/screens/MapHome";
+import { INTERSTITIAL_CLOSE_SEC } from "../src/components/AdInterstitial";
 import { DEFAULT_FILTERS } from "../src/state/market";
 import type { Repository } from "../src/api/repository";
 import { ApiError } from "../src/api/client";
 import { SCHOOLS, SCHOOL_META } from "../src/api/fixtures";
+import { AD_ROTATE_MS, SAMPLE_ADS } from "../src/components/adSamples";
 
 vi.mock("expo-location", () => ({}));
 vi.mock("../src/components/Sheet", () => ({
@@ -58,9 +64,11 @@ async function moveMap() {
 function setup({
   schools = false,
   markersImpl,
+  interstitialAd = false,
 }: {
   schools?: boolean;
   markersImpl?: () => Promise<any>;
+  interstitialAd?: boolean;
 } = {}) {
   render(
     <MapHome
@@ -90,6 +98,7 @@ function setup({
         } as unknown as Repository
       }
       schools={schools}
+      interstitialAd={interstitialAd}
       onSchools={() => {}}
       filters={DEFAULT_FILTERS}
       onFilters={() => {}}
@@ -120,7 +129,10 @@ describe("작은 광고창 자리 (#129)", () => {
     // 화면 읽기에는 '광고' 묶음으로 알리고, 안의 글·닫기 버튼은 그대로 둔다
     const region = screen.getByRole("region", { name: "광고" });
     expect(region).toBe(ad);
-    expect(region.textContent).toContain("광고가 들어갈 자리예요");
+    // 견본 광고: 광고주 이름·문구·누를 자리 문구를 실제 광고처럼 보여 준다
+    expect(region.textContent).toContain(SAMPLE_ADS[0].advertiser);
+    expect(region.textContent).toContain(SAMPLE_ADS[0].title);
+    expect(region.textContent).toContain(SAMPLE_ADS[0].cta);
     expect(screen.getByRole("button", { name: "광고 닫기" })).toBeTruthy();
   });
   it("오른쪽 버튼 묶음 폭만큼 비워 닫기 버튼이 그 아래 깔리지 않는다", () => {
@@ -133,8 +145,8 @@ describe("작은 광고창 자리 (#129)", () => {
     setup({ schools: true });
     await moveMap();
     const legend = await screen.findByLabelText("학교 범례");
-    // 재기 전에는 기본 높이 58: 16 + 58 + 8
-    expect(getComputedStyle(legend).bottom).toBe("82px");
+    // 재기 전에는 기본 높이 62: 16 + 62 + 8
+    expect(getComputedStyle(legend).bottom).toBe("86px");
     // 글자를 키워 광고창이 90으로 커진 것처럼 레이아웃을 알린다
     const ad = screen.getByTestId("ad-slot-map") as any;
     act(() => {
@@ -160,6 +172,32 @@ describe("작은 광고창 자리 (#129)", () => {
     await screen.findByText("다시 시도");
     expect(screen.queryByTestId("ad-slot-map")).toBeNull();
   });
+  it("지도 광고창은 몇 초마다 다음 견본 광고로 넘어간다", () => {
+    vi.useFakeTimers();
+    try {
+      setup();
+      const ad = () => screen.getByTestId("ad-slot-map").textContent;
+      expect(ad()).toContain(SAMPLE_ADS[0].title);
+      act(() => {
+        vi.advanceTimersByTime(AD_ROTATE_MS);
+      });
+      expect(ad()).toContain(SAMPLE_ADS[1].title);
+      // 마지막 다음에는 처음으로 돌아간다
+      act(() => {
+        vi.advanceTimersByTime(AD_ROTATE_MS * (SAMPLE_ADS.length - 1));
+      });
+      expect(ad()).toContain(SAMPLE_ADS[0].title);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("견본 광고주는 모두 지어낸 이름이고 문구가 비어 있지 않다", () => {
+    expect(new Set(SAMPLE_ADS.map((a) => a.id)).size).toBe(SAMPLE_ADS.length);
+    for (const a of SAMPLE_ADS) {
+      expect(a.advertiser && a.title && a.body && a.cta).toBeTruthy();
+      expect(a.mark).toHaveLength(1);
+    }
+  });
   it("닫으면 지도 광고창이 사라진다", () => {
     setup();
     fireEvent.click(screen.getByLabelText("광고 닫기"));
@@ -177,8 +215,114 @@ describe("작은 광고창 자리 (#129)", () => {
     expect(screen.queryByTestId("ad-slot-sheet")).toBeNull();
     fireEvent.click(screen.getByText("단지 열기"));
     await screen.findByText("단지 상세");
-    expect(screen.getByTestId("ad-slot-sheet")).toBeTruthy();
+    const sheetAd = screen.getByTestId("ad-slot-sheet");
+    // 시트 광고는 지도와 다른 광고로 시작하고, 넓은 자리라 설명도 보여 준다
+    expect(sheetAd.textContent).toContain(SAMPLE_ADS[1].title);
+    expect(sheetAd.textContent).toContain(SAMPLE_ADS[1].body);
     fireEvent.click(screen.getByLabelText("광고 닫기"));
     expect(screen.queryByTestId("ad-slot-sheet")).toBeNull();
+  });
+});
+
+describe("시작 전면 광고", () => {
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    interstitialShown.done = false;
+    localStorage.clear();
+  });
+  // 띄우기까지 기다린다. 오늘 하루 보지 않기 확인(저장소 읽기)도 끝나게 한다
+  const open = () =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(INTERSTITIAL_DELAY_MS);
+    });
+  const tick = (ms: number) =>
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  const inAd = (label: string) =>
+    screen
+      .getAllByLabelText(label)
+      .find((el) =>
+        screen.getByTestId("ad-interstitial").parentElement!.contains(el),
+      )!;
+  // jsdom은 애니메이션 끝 이벤트를 내지 않아, 사라지는 애니메이션이 끝난 것처럼 알린다
+  const finishFade = (el: HTMLElement) => {
+    for (let p = el.parentElement; p; p = p.parentElement)
+      fireEvent.animationEnd(p);
+  };
+  it("앱을 열고 잠시 뒤 화면을 덮는 광고를 띄우고, 몇 초가 지나야 닫힌다", async () => {
+    vi.useFakeTimers();
+    setup({ interstitialAd: true });
+    // 지도가 먼저 보이도록 바로 띄우지 않는다
+    expect(screen.queryByTestId("ad-interstitial")).toBeNull();
+    await open();
+    const ad = screen.getByRole("dialog", { name: "전면 광고" });
+    expect(ad.textContent).toContain("광고");
+    expect(ad.textContent).toContain(SAMPLE_ADS[2].title);
+    // 처음에는 남은 시간을 보여 주고 눌러도 닫히지 않는다
+    fireEvent.click(
+      screen.getByLabelText(`${INTERSTITIAL_CLOSE_SEC}초 후 광고 닫기`),
+    );
+    fireEvent.click(screen.getByLabelText("오늘 하루 보지 않기"));
+    expect(screen.getByTestId("ad-interstitial")).toBeTruthy();
+    tick(INTERSTITIAL_CLOSE_SEC * 1000);
+    fireEvent.click(inAd("광고 닫기"));
+    finishFade(ad);
+    expect(screen.queryByTestId("ad-interstitial")).toBeNull();
+    // 그냥 닫으면 다음 실행에는 다시 뜬다
+    expect(localStorage.length).toBe(0);
+  });
+  it("아래 '닫기'로도 닫힌다", async () => {
+    vi.useFakeTimers();
+    setup({ interstitialAd: true });
+    await open();
+    tick(INTERSTITIAL_CLOSE_SEC * 1000);
+    const ad = screen.getByTestId("ad-interstitial");
+    fireEvent.click(inAd("닫기"));
+    finishFade(ad);
+    expect(screen.queryByTestId("ad-interstitial")).toBeNull();
+  });
+  it("'오늘 하루 보지 않기'를 누르면 닫히고, 같은 날 다시 열어도 뜨지 않다가 다음 날 다시 뜬다", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 8, 23, 0));
+    setup({ interstitialAd: true });
+    await open();
+    tick(INTERSTITIAL_CLOSE_SEC * 1000);
+    const ad = screen.getByTestId("ad-interstitial");
+    fireEvent.click(inAd("오늘 하루 보지 않기"));
+    finishFade(ad);
+    expect(screen.queryByTestId("ad-interstitial")).toBeNull();
+    // 앱을 다시 연 것처럼: 같은 날
+    cleanup();
+    interstitialShown.done = false;
+    setup({ interstitialAd: true });
+    await open();
+    expect(screen.queryByTestId("ad-interstitial")).toBeNull();
+    // 자정이 지나 다음 날 다시 열면 뜬다
+    cleanup();
+    interstitialShown.done = false;
+    vi.setSystemTime(new Date(2026, 11, 9, 0, 5));
+    setup({ interstitialAd: true });
+    await open();
+    expect(screen.getByTestId("ad-interstitial")).toBeTruthy();
+  });
+  it("한 번 실행에 한 번만 띄운다. 지도가 다시 그려져도 또 뜨지 않는다", async () => {
+    vi.useFakeTimers();
+    setup({ interstitialAd: true });
+    await open();
+    expect(screen.getByTestId("ad-interstitial")).toBeTruthy();
+    cleanup();
+    setup({ interstitialAd: true });
+    await open();
+    await open();
+    expect(screen.queryByTestId("ad-interstitial")).toBeNull();
+  });
+  it("켜지 않으면 띄우지 않는다", async () => {
+    vi.useFakeTimers();
+    setup();
+    await open();
+    await open();
+    expect(screen.queryByTestId("ad-interstitial")).toBeNull();
   });
 });

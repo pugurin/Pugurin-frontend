@@ -84,6 +84,8 @@ import { HospitalAreaContent } from "./HospitalAreaContent";
 import { LeisureExploreContent } from "./LeisureExploreContent";
 import { tooWide } from "../state/leisureExplore";
 import { AdSlot } from "../components/AdSlot";
+import { AdInterstitial } from "../components/AdInterstitial";
+import { hideInterstitialToday, interstitialHiddenToday } from "../state/adHide";
 import {
   RedevelopmentContent,
   RedevelopmentZoneContent,
@@ -120,6 +122,7 @@ export function MapHome({
   onToday,
   todayTerm,
   interactionBlocked = false,
+  interstitialAd = false,
   onFilter,
   onList,
   onDate,
@@ -159,6 +162,8 @@ export function MapHome({
   onClearPicks?: () => void;
   onGlossary?: () => void;
   interactionBlocked?: boolean;
+  // 앱을 열면 한 번 화면을 덮는 전면 광고를 띄운다(앱에서만 켠다)
+  interstitialAd?: boolean;
   onFilter: () => void;
   onList: (args: { bbox: BBox; region?: string; name?: string }) => void;
   onDate: () => void;
@@ -298,10 +303,29 @@ export function MapHome({
   const [adClosed, setAdClosed] = useState({ map: false, sheet: false });
   // 지도 광고창 실제 높이. 재기 전에는 AD_HEIGHT로 둔다
   const [adHeight, setAdHeight] = useState(AD_HEIGHT);
+  // 전면 광고. 지도가 먼저 보이도록 잠깐 뒤에 띄운다
+  const [interstitial, setInterstitial] = useState(false);
   const [command, setCommand] = useState<MapCommand & { nonce: number }>();
   const [locating, setLocating] = useState(false);
   const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
   const [askLocation, setAskLocation] = useState(false);
+  // 전면 광고는 한 번 실행에 한 번만. 모드가 바뀌어 지도가 다시 그려져도 또 띄우지 않는다
+  useEffect(() => {
+    if (!interstitialAd || interstitialShown.done) return;
+    let alive = true;
+    const id = setTimeout(() => {
+      // "오늘 하루 보지 않기"를 누른 날이면 띄우지 않는다
+      void interstitialHiddenToday().then((hidden) => {
+        if (!alive || interstitialShown.done) return;
+        interstitialShown.done = true;
+        if (!hidden) setInterstitial(true);
+      });
+    }, INTERSTITIAL_DELAY_MS);
+    return () => {
+      alive = false;
+      clearTimeout(id);
+    };
+  }, [interstitialAd]);
   const ref = useRef(0);
   const lastFilters = useRef(filters);
   const lastAuction = useRef(auction);
@@ -2442,6 +2466,15 @@ export function MapHome({
         onAllow={() => answerLocation(true)}
         onLater={() => answerLocation(false)}
       />
+      {/* 위치 안내와 겹치지 않게, 다른 화면이 위에 있을 때는 띄우지 않는다 */}
+      <AdInterstitial
+        visible={interstitial && !askLocation && !interactionBlocked}
+        onClose={() => setInterstitial(false)}
+        onHideToday={() => {
+          void hideInterstitialToday();
+          setInterstitial(false);
+        }}
+      />
     </View>
   );
 }
@@ -2478,8 +2511,12 @@ function RailBtn({
     </Pressable>
   );
 }
-// 광고창 높이(닫기 버튼 44 + 위아래 여백 12 + 테두리). 실제 높이를 재기 전까지 학교 범례를 올릴 때 쓴다
-const AD_HEIGHT = 58;
+// 광고창 높이(닫기 버튼 44 + 위아래 여백 16 + 테두리 2). 실제 높이를 재기 전까지 학교 범례를 올릴 때 쓴다
+const AD_HEIGHT = 62;
+// 앱을 연 뒤 전면 광고를 띄우기까지 기다리는 시간. 지도가 먼저 보이게 한다
+export const INTERSTITIAL_DELAY_MS = 1200;
+// 이번 실행에서 전면 광고를 이미 띄웠는지
+export const interstitialShown = { done: false };
 // 지도 광고창 오른쪽 여백. 오른쪽 버튼 묶음(오른쪽 12 + 메뉴 버튼 44 + 테두리 3)에 8을 더 띄운다
 const AD_RIGHT = 12 + 44 + 3 + 8;
 const float = {
