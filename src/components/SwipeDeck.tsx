@@ -17,13 +17,17 @@ export function SwipeDeck({
   label,
   renderCard,
   renderTab,
+  tint,
 }: {
   count: number;
   // 화면 읽기용 이름(예: "해운대아이파크")
   label: (i: number) => string;
   renderCard: (i: number) => React.ReactNode;
   renderTab?: (i: number, active: boolean) => React.ReactNode;
+  // 카드마다 색(예: 비교 ①②③ 색). 점과 버튼 테두리·바탕에 쓴다. 없으면 남색
+  tint?: (i: number) => string;
 }) {
+  const color = (i: number) => tint?.(i) ?? C.ink;
   const [width, setWidth] = useState(0);
   const [page, setPage] = useState(0);
   const ref = useRef<ScrollView>(null);
@@ -68,7 +72,7 @@ export function SwipeDeck({
                   width: i === page ? 16 : 6,
                   height: 6,
                   borderRadius: 3,
-                  backgroundColor: i === page ? C.ink : C.rule,
+                  backgroundColor: i === page ? color(i) : C.rule,
                 }}
               />
             ))}
@@ -91,8 +95,8 @@ export function SwipeDeck({
                   height: 32,
                   borderRadius: 16,
                   borderWidth: 1.5,
-                  borderColor: C.ink,
-                  backgroundColor: i === page ? C.ink : C.surface,
+                  borderColor: color(i),
+                  backgroundColor: i === page ? color(i) : C.surface,
                 }}
               >
                 {renderTab ? (

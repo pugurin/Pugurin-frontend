@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { C, INPUT_BORDER } from "../src/theme/tokens";
+import { C, COMPARE_COLORS, INPUT_BORDER } from "../src/theme/tokens";
 
 // WCAG 상대 명도 대비
 function luminance(hex: string) {
@@ -29,5 +29,12 @@ describe("색 대비", () => {
   it("입력칸 테두리는 흰 바탕과 회백 면 모두에서 3:1 이상이다", () => {
     expect(contrast(INPUT_BORDER, C.bg)).toBeGreaterThanOrEqual(3);
     expect(contrast(INPUT_BORDER, C.face)).toBeGreaterThanOrEqual(3);
+  });
+  it("비교 ①②③ 색은 서로 다르고, 흰 숫자를 얹거나 흰 바탕·회백 면에 글자로 써도 4.5:1 이상이다", () => {
+    expect(new Set(COMPARE_COLORS).size).toBe(3);
+    for (const c of COMPARE_COLORS) {
+      expect(contrast(C.bg, c)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c, C.face)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

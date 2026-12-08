@@ -17,9 +17,10 @@ import {
 } from "../state/compare";
 import type { Leisure } from "../api/types";
 import { DEFAULT_FILTERS, formatPrice } from "../state/market";
-import { C } from "../theme/tokens";
+import { C, COMPARE_COLORS } from "../theme/tokens";
 
-// 단지마다 선 모양·점 모양을 다르게 한다. 색은 남색 하나(색 규칙: 구분은 색이 아니라 모양으로)
+// 단지마다 색과 선 모양·점 모양을 함께 다르게 한다. 색으로 한눈에 갈리고, 색이 안 보여도 모양으로 갈린다
+export const tintOf = (i: number) => COMPARE_COLORS[i] ?? C.ink;
 const SERIES = [
   { dash: undefined, mark: "circle" },
   { dash: "6 4", mark: "square" },
@@ -31,24 +32,26 @@ function Mark({
   cx,
   cy,
   r = 3,
+  fill = C.ink,
 }: {
   kind: (typeof SERIES)[number]["mark"];
   cx: number;
   cy: number;
   r?: number;
+  fill?: string;
 }) {
   if (kind === "square")
     return (
-      <Rect x={cx - r} y={cy - r} width={r * 2} height={r * 2} fill={C.ink} />
+      <Rect x={cx - r} y={cy - r} width={r * 2} height={r * 2} fill={fill} />
     );
   if (kind === "triangle")
     return (
       <Polygon
         points={`${cx},${cy - r - 0.5} ${cx - r - 0.5},${cy + r} ${cx + r + 0.5},${cy + r}`}
-        fill={C.ink}
+        fill={fill}
       />
     );
-  return <Circle cx={cx} cy={cy} r={r} fill={C.ink} />;
+  return <Circle cx={cx} cy={cy} r={r} fill={fill} />;
 }
 
 function Swatch({ i }: { i: number }) {
@@ -60,11 +63,11 @@ function Swatch({ i }: { i: number }) {
         x2={29}
         y1={6}
         y2={6}
-        stroke={C.ink}
+        stroke={tintOf(i)}
         strokeWidth={2}
         strokeDasharray={dash}
       />
-      <Mark kind={mark} cx={15} cy={6} />
+      <Mark kind={mark} cx={15} cy={6} fill={tintOf(i)} />
     </Svg>
   );
 }
@@ -106,7 +109,7 @@ function CompareChart({
         {names.map((n, i) => (
           <View key={i} style={s.row}>
             <Swatch i={i} />
-            <T size={13} numberOfLines={1}>
+            <T size={13} bold color={tintOf(i)} numberOfLines={1}>
               {n}
             </T>
           </View>
@@ -148,7 +151,7 @@ function CompareChart({
           <React.Fragment key={si}>
             <Path
               d={path(vs)}
-              stroke={C.ink}
+              stroke={tintOf(si)}
               strokeWidth={2}
               strokeDasharray={SERIES[si].dash}
               fill="none"
@@ -162,6 +165,7 @@ function CompareChart({
                     cx={x(i)}
                     cy={y(v)}
                     r={2.5}
+                    fill={tintOf(si)}
                   />
                 ),
             )}
@@ -186,12 +190,12 @@ function CompareChart({
   );
 }
 
-// 단지 번호 표시. ① 원 · ② 네모 · ③ 세모(그래프의 점 모양과 같다)
+// 단지 번호 표시. ① 원 · ② 네모 · ③ 세모(그래프의 점 모양과 같다). 단지 색으로 채우고 흰 숫자를 얹는다
 export function Ord({ i, size = 22 }: { i: number; size?: number }) {
   if (i === 2)
     return (
       <Svg width={size} height={size} viewBox="0 0 22 22">
-        <Polygon points="11,1 21,20 1,20" fill={C.ink} />
+        <Polygon points="11,1 21,20 1,20" fill={tintOf(i)} />
         <Text
           x={11}
           y={17.5}
@@ -210,14 +214,12 @@ export function Ord({ i, size = 22 }: { i: number; size?: number }) {
         width: size,
         height: size,
         borderRadius: i === 0 ? size / 2 : 5,
-        borderWidth: 1.5,
-        borderColor: C.ink,
-        backgroundColor: C.surface,
+        backgroundColor: tintOf(i),
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <T size={12} bold>
+      <T size={12} bold color={C.bg}>
         {i + 1}
       </T>
     </View>
@@ -277,7 +279,7 @@ function LineRow({ i, l, first }: { i: number; l: CardLine; first: boolean }) {
                 width: `${Math.round(l.bar * 100)}%`,
                 height: "100%",
                 borderRadius: 4,
-                backgroundColor: C.ink,
+                backgroundColor: tintOf(i),
               }}
             />
           </View>
@@ -308,9 +310,10 @@ function LeisureDeck({
     <SwipeDeck
       count={names.length}
       label={(i) => names[i]}
+      tint={tintOf}
       renderTab={(i, active) => (
         <>
-          {/* 선택된 버튼은 바탕이 남색이라, 세모(③)가 묻히지 않게 밝은 바탕을 깐다 */}
+          {/* 선택된 버튼은 바탕이 단지 색이라, 번호 표시가 묻히지 않게 흰 바탕을 깐다 */}
           <View
             style={{
               backgroundColor: active ? C.bg : "transparent",
@@ -320,7 +323,7 @@ function LeisureDeck({
           >
             <Ord i={i} size={active ? 16 : 18} />
           </View>
-          <T size={13} bold color={active ? C.bg : C.ink} numberOfLines={1}>
+          <T size={13} bold color={active ? C.bg : tintOf(i)} numberOfLines={1}>
             {names[i]}
           </T>
         </>
@@ -340,7 +343,7 @@ function LeisureDeck({
           <View
             style={{
               borderWidth: 1.5,
-              borderColor: C.ink,
+              borderColor: tintOf(i),
               borderRadius: 14,
               backgroundColor: C.surface,
               padding: 14,
@@ -349,7 +352,13 @@ function LeisureDeck({
           >
             <View style={[s.row, { gap: 8 }]}>
               <Ord i={i} />
-              <T size={16} bold numberOfLines={1} style={{ flex: 1 }}>
+              <T
+                size={16}
+                bold
+                color={tintOf(i)}
+                numberOfLines={1}
+                style={{ flex: 1 }}
+              >
                 {names[i]}
               </T>
             </View>
@@ -387,7 +396,7 @@ function LeisureDeck({
                             width: `${Math.round(((k.count ?? 0) / max(j)) * 100)}%`,
                             height: "100%",
                             borderRadius: 4,
-                            backgroundColor: C.ink,
+                            backgroundColor: tintOf(i),
                           }}
                         />
                       </View>
@@ -509,13 +518,13 @@ export function CompareScreen({
                   height: 34,
                   borderRadius: 20,
                   borderWidth: 1.5,
-                  borderColor: C.ink,
+                  borderColor: tintOf(i),
                   backgroundColor: pressed ? C.bg2 : C.surface,
                 },
               ]}
             >
               <Ord i={i} size={20} />
-              <T size={14} bold>
+              <T size={14} bold color={tintOf(i)}>
                 {c.name}
               </T>
             </Pressable>
