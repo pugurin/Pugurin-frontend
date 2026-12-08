@@ -235,6 +235,18 @@ describe("카카오 지도 런타임", () => {
     expect(events.at(-1)).toMatchObject({ type: "camera", zoom: 14 });
   });
 
+  // 카카오는 애니메이션 확대를 지금 화면 가운데 기준으로 해서, 전국(레벨 14)에서 한 번에
+  // 내 위치(레벨 3)로 들어가면 목적지에서 1~2km 어긋난 곳에 멈춘다. 그래서 내 위치 점이 화면 밖에 남았다
+  it("레벨이 바뀌는 이동은 목적지를 기준점(anchor)으로 확대한다", () => {
+    const { receive, map } = start();
+    const setLevel = vi.spyOn(map, "setLevel");
+    receive({ type: "move", lat: 35.18, lng: 128.9, zoom: 15 });
+    expect(setLevel).toHaveBeenCalledWith(3, {
+      animate: { duration: 320 },
+      anchor: expect.objectContaining({ lat: 35.18, lng: 128.9 }),
+    });
+  });
+
   it("지도가 준비되기 전에 온 이동 명령은 준비된 뒤 적용한다", () => {
     const load = fake.kakao.maps.load;
     let ready = () => {};

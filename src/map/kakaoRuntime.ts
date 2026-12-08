@@ -399,8 +399,9 @@ window.pugurinKakaoMap = function (el, config, send) {
     var center = c.lat != null && c.lng != null ? latLng(c.lat, c.lng) : null;
     var level = c.zoom != null ? toLevel(c.zoom) : map.getLevel();
     if (level !== map.getLevel()) {
+      // 애니메이션 확대는 화면 가운데 기준이라, 크게 확대하면 목적지에서 어긋난다. 목적지를 기준점으로 준다
       if (center) map.setCenter(center);
-      map.setLevel(level, { animate: { duration: 320 } });
+      map.setLevel(level, center ? { animate: { duration: 320 }, anchor: center } : { animate: { duration: 320 } });
     } else if (center) map.panTo(center);
   }
 
