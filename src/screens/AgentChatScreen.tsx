@@ -99,6 +99,20 @@ const COMMUTE_MODE: Record<string, string> = {
   walk: "걸어서",
 };
 // 카드에 붙는 통근 시간. "부산소마고까지 대중교통 24분 · 환승 1번"
+// 조건을 넓혀 찾은 카드의 배지와 설명. 배지는 늘 같은 글로 두고, 백엔드 글
+// ("이 조건 거래 없음 · 가격 범위를 30% 넓혀 찾았어요")에서는 앞 글만 떼어 설명으로 쓴다.
+// 백엔드 글 형식이 바뀌어도 배지는 깨지지 않는다
+const NO_MATCH = "이 조건 거래 없음";
+export function noteParts(
+  note: string | null | undefined,
+): { badge: string; why: string } | null {
+  if (!note) return null;
+  const why = note.startsWith(NO_MATCH)
+    ? note.slice(NO_MATCH.length).replace(/^\s*[·:,\-]\s*/, "")
+    : note;
+  return { badge: NO_MATCH, why: why.trim() };
+}
+
 export function commuteText(c: AgentCommute): string {
   const head = `${c.place_name}까지 ${COMMUTE_MODE[c.mode] ?? ""} ${c.minutes}분`;
   if (c.mode !== "transit" || c.transfer_count == null) return head;
@@ -165,10 +179,7 @@ function RecommendationCard({
 }) {
   const complex = item.kind === "complex";
   const commute = complex ? item.commute : null;
-  // "이 조건 거래 없음 · 가격 범위를 30% 넓혀 찾았어요" → 배지와 설명으로 나눈다
-  const [noMatch, ...why] = (complex && item.note ? item.note : "").split(
-    " · ",
-  );
+  const note = noteParts(complex ? item.note : null);
   const color = complex ? C.apartment : C.brown;
   const title = complex ? item.name : (item.title ?? item.address);
   const price = complex
@@ -218,7 +229,7 @@ function RecommendationCard({
           </T>
         </View>
       )}
-      {noMatch ? (
+      {note ? (
         <View style={{ gap: 2 }}>
           <View
             style={{
@@ -230,14 +241,14 @@ function RecommendationCard({
             }}
           >
             <T size={12} bold color={C.brownInk}>
-              {noMatch}
+              {note.badge}
             </T>
           </View>
-          {why.length > 0 && (
+          {note.why ? (
             <T size={12} color={C.muted}>
-              {why.join(" · ")}
+              {note.why}
             </T>
-          )}
+          ) : null}
         </View>
       ) : null}
       <T size={13} color={C.muted}>

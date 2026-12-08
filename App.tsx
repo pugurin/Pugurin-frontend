@@ -535,7 +535,9 @@ export default function App() {
     setTab("map");
     setRoute(null);
   };
-  const openComplex = async (complexId: string) => {
+  // ai: AI 추천 카드로 열 때만 넘긴다. 그 밖(지도·관심 매물·검색)에서 열면 AI 장소를 비운다
+  const openComplex = async (complexId: string, ai?: Place) => {
+    setAiPlace(ai ? { complexId, place: ai } : null);
     try {
       const { data } = await repo.complex(complexId);
       setFocus({
@@ -922,21 +924,18 @@ export default function App() {
         onKeep={(c) => (keptChat.current = c)}
         onBack={() => setRoute(null)}
         // 직장까지 시간이 있는 카드로 열면 그 단지 상세에서 그 장소까지 시간을 보여 준다(저장하지 않는다)
-        onComplex={(id, commute) => {
-          setAiPlace(
+        onComplex={(id, commute) =>
+          void openComplex(
+            id,
             commute
               ? {
-                  complexId: id,
-                  place: {
-                    name: commute.place_name,
-                    lat: commute.place_lat,
-                    lng: commute.place_lng,
-                  },
+                  name: commute.place_name,
+                  lat: commute.place_lat,
+                  lng: commute.place_lng,
                 }
-              : null,
-          );
-          void openComplex(id);
-        }}
+              : undefined,
+          )
+        }
         onAuction={showAuction}
         // AI가 월세 오피스텔을 찾았으면 지도도 월세·오피스텔 탭으로 바꾼다
         onConditions={(c) => {
@@ -1048,6 +1047,7 @@ export default function App() {
                   openRoute: (home, place) =>
                     setRoute({ kind: "commute", home, place }),
                   aiPlace,
+                  clearAiPlace: () => setAiPlace(null),
                 }
               : null
           }

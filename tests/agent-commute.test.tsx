@@ -13,8 +13,9 @@ import {
   AgentChatScreen,
   commuteText,
   conditionLabels,
+  noteParts,
 } from "../src/screens/AgentChatScreen";
-import { CommuteSection } from "../src/screens/Commute";
+import { CommuteScreen, CommuteSection } from "../src/screens/Commute";
 import {
   CommuteProvider,
   type CommuteApi,
@@ -148,6 +149,27 @@ describe("추천 카드", () => {
   });
 });
 
+describe("넓혀 찾은 이유 글자", () => {
+  it("배지는 늘 같은 글로, 설명은 앞 글을 빼고 보여 준다", () => {
+    expect(
+      noteParts("이 조건 거래 없음 · 가격 범위를 30% 넓혀 찾았어요"),
+    ).toEqual({
+      badge: "이 조건 거래 없음",
+      why: "가격 범위를 30% 넓혀 찾았어요",
+    });
+    // 백엔드 글 형식이 바뀌어도 배지가 깨지지 않는다
+    expect(noteParts("가격 범위를 넓혀 찾았어요")).toEqual({
+      badge: "이 조건 거래 없음",
+      why: "가격 범위를 넓혀 찾았어요",
+    });
+    expect(noteParts("이 조건 거래 없음")).toEqual({
+      badge: "이 조건 거래 없음",
+      why: "",
+    });
+    expect(noteParts(null)).toBeNull();
+  });
+});
+
 describe("샘플 모드", () => {
   it("'N분'을 말하면 샘플 직장까지 시간을 붙인다", () => {
     const { data } = sampleAgentReply("해운대역에서 대중교통 30분 5억", null);
@@ -188,6 +210,43 @@ describe("AI에서 연 상세의 출퇴근 칸", () => {
     expect(screen.queryByText("직장 설정하기")).toBeNull();
     fireEvent.click(screen.getByLabelText(new RegExp(`^${SCHOOL}까지`)));
     expect(c.openRoute).toHaveBeenCalledWith(HOME, aiPlace.place);
+  });
+
+  it("AI 장소로 보던 상세를 닫으면 AI 장소를 비운다", async () => {
+    const clearAiPlace = vi.fn();
+    const commute: CommuteApi = {
+      workplace: null,
+      pickWorkplace: vi.fn(),
+      clearWorkplace: vi.fn(),
+      openRoute: vi.fn(),
+      aiPlace,
+      clearAiPlace,
+    };
+    const { unmount } = render(
+      <CommuteProvider value={commute}>
+        <CommuteSection repo={sample} home={HOME} complexId="cx-1" />
+      </CommuteProvider>,
+    );
+    await screen.findByText(`${SCHOOL}까지`);
+    unmount();
+    expect(clearAiPlace).toHaveBeenCalled();
+  });
+
+  it("AI 장소로 연 길찾기는 저장한 직장을 바꾸거나 지우지 않는다", () => {
+    const c = wrap(
+      <CommuteScreen
+        repo={sample}
+        home={HOME}
+        place={aiPlace.place}
+        onBack={() => {}}
+      />,
+      { workplace: { name: "서면 사무실", lat: 35.15, lng: 129.06 } },
+    );
+    expect(screen.getByText("AI 추천 장소")).toBeTruthy();
+    expect(screen.getByText(SCHOOL)).toBeTruthy();
+    expect(screen.queryByText("직장 지우기")).toBeNull();
+    expect(screen.queryByLabelText("직장 바꾸기")).toBeNull();
+    expect(c.clearWorkplace).not.toHaveBeenCalled();
   });
 
   it("다른 단지 상세는 저장한 직장이 있어야 보인다", () => {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import type { Repository } from "../api/repository";
 import type { TransitResult, TransitRoute } from "../api/transit";
@@ -112,6 +112,12 @@ export function CommuteSection({
     workplace && home,
     workplace,
   );
+  // 부모가 그릴 때마다 함수가 새로 만들어져도 칸을 닫을 때만 비우도록 최신 함수를 ref로 든다
+  const clearAi = useRef(commute?.clearAiPlace);
+  clearAi.current = commute?.clearAiPlace;
+  useEffect(() => {
+    if (ai) return () => clearAi.current?.();
+  }, [ai]);
   if (!commute) return null;
   const best = result?.routes[0];
   const status = loading
@@ -324,8 +330,14 @@ export function CommuteScreen({
   useEffect(() => setOpen(0), [result]);
   const pick = () => commute?.pickWorkplace(home);
   const homeRow = <PlaceRow icon="home" label="집" place={home} />;
+  // AI 장소로 열었으면 저장한 직장을 바꾸거나 지우지 않게 한다
   const workRow = workplace && (
-    <PlaceRow icon="work" label="직장" place={workplace} onPress={pick} />
+    <PlaceRow
+      icon="work"
+      label={place ? "AI 추천 장소" : "직장"}
+      place={workplace}
+      onPress={place ? undefined : pick}
+    />
   );
   return (
     <View style={s.screen}>
@@ -390,14 +402,16 @@ export function CommuteScreen({
             <T size={12} color={C.light}>
               {PRIVACY}
             </T>
-            <Btn
-              small
-              secondary
-              icon="close"
-              onPress={() => commute?.clearWorkplace()}
-            >
-              직장 지우기
-            </Btn>
+            {!place && (
+              <Btn
+                small
+                secondary
+                icon="close"
+                onPress={() => commute?.clearWorkplace()}
+              >
+                직장 지우기
+              </Btn>
+            )}
           </>
         )}
       </ScrollView>
