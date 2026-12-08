@@ -306,6 +306,22 @@ describe("관심 목록 → 비교 화면", () => {
       if (url.endsWith("/interests/complexes")) return json({ data: items });
       const m = url.match(/complexes\/(c\d)\/stats/);
       if (m) return json({ data: stat(m[1], m[1] === "c0" ? 3e7 : 4.5e7) });
+      if (/complexes\/c\d\/leisure/.test(url))
+        return json({
+          data: {
+            radius_m: 1000,
+            counts: {
+              pc_room: 1,
+              karaoke: 2,
+              board_game: 0,
+              escape_room: 0,
+              billiards: 0,
+              bowling: 0,
+            },
+            capped: [],
+            unavailable_reason: null,
+          },
+        });
       return json({ data: [] });
     }) as typeof fetch;
     const repo = new Repository(
@@ -337,6 +353,8 @@ describe("관심 목록 → 비교 화면", () => {
     // 고른 단지만 불렀고, 고르지 않은 단지1의 통계는 부르지 않았다
     expect(urls.some((u) => u.includes("/complexes/c1/stats"))).toBe(false);
     expect(urls.some((u) => u.includes("/complexes/c2/stats"))).toBe(true);
+    // 볼거리도 스위치 없이 서버에서 받아 온다
+    expect(urls.some((u) => u.includes("/complexes/c2/leisure"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "뒤로 가기" }));
     expect(screen.getByText("비교할 단지 고르기")).toBeTruthy();
   });
