@@ -1098,6 +1098,7 @@ export default function App() {
                     onClearPicks={() => setAgentPicks(null)}
                     onGlossary={() => setRoute({ kind: "glossary" })}
                     interactionBlocked={!!popup || !!route || tab !== "map"}
+                    interstitialAd
                     onFilter={() => setRoute({ kind: "filter" })}
                     onList={(args) =>
                       setRoute({ kind: "transactions", ...args })
