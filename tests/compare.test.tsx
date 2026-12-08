@@ -293,6 +293,44 @@ function Harness({
   return <InterestsProvider value={value}>{children}</InterestsProvider>;
 }
 
+describe("Repository.stations", () => {
+  const repoWith = (status: number, body: unknown) => {
+    const fetcher = vi.fn(
+      async () => new Response(JSON.stringify(body), { status }),
+    );
+    return {
+      fetcher,
+      repo: new Repository(
+        "api",
+        new ApiClient("http://x/api/v1", "d", fetcher as any),
+      ),
+    };
+  };
+  it("실제 모드에서 /complexes/{id}/stations를 부른다", async () => {
+    const data = {
+      subway: { radius_m: 1000, stations: [] },
+      bus: { radius_m: 500, stops: [] },
+    };
+    const { repo, fetcher } = repoWith(200, { data, meta: {} });
+    expect((await repo.stations("c1"))?.data).toEqual(data);
+    expect(String((fetcher.mock.calls[0] as any[])[0])).toBe(
+      "http://x/api/v1/complexes/c1/stations",
+    );
+  });
+  it("서버에 아직 API가 없으면(404) 준비 중(null)", async () => {
+    const { repo } = repoWith(404, {
+      error: { code: "RESOURCE_NOT_FOUND", message: "없음", field: null },
+    });
+    expect(await repo.stations("c1")).toBeNull();
+  });
+  it("그 밖의 오류는 그대로 던진다", async () => {
+    const { repo } = repoWith(503, {
+      error: { code: "SOURCE_UNAVAILABLE", message: "장애", field: null },
+    });
+    await expect(repo.stations("c1")).rejects.toBeTruthy();
+  });
+});
+
 describe("관심 목록 → 비교 화면", () => {
   it("2개를 고르면 비교 화면에 단지별 시세를 나란히 보여 준다", async () => {
     const items = [item(0), item(1), item(2)];
