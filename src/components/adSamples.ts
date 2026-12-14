@@ -1,6 +1,7 @@
-// 광고 업체(애드핏·애드몹 등)를 정하기 전까지 광고창에 보여 줄 견본 광고.
-// 집을 알아보는 사람이 실제로 볼 법한 광고처럼 꾸몄지만, 광고주는 모두 지어낸 이름이다.
-// 실제 업체·상표 이름을 넣지 않는다. 광고 SDK를 붙이면 이 파일은 지운다.
+// 광고 업체(애드핏·애드몹 등)를 정하기 전까지 광고창에 보여 줄 광고.
+// - 맨 앞 다진(dagin.pro)은 실제로 홍보하는 광고다. 누르면 사이트를 연다
+// - 나머지는 집을 알아보는 사람이 볼 법한 광고처럼 꾸민 견본이다. 광고주는 지어낸 이름이고 누를 수 없다
+// 견본에는 실제 업체·상표 이름을 넣지 않는다. 광고 SDK를 붙이면 견본은 지운다.
 export type SampleAd = {
   id: string;
   // 광고주 이름
@@ -14,9 +15,24 @@ export type SampleAd = {
   body: string;
   // 누를 자리 문구
   cta: string;
+  // 누르면 여는 주소. 없으면 견본이라 눌리지 않는다
+  url?: string;
+  // 로고 그림 주소. 없으면 mark 글자를 그린다
+  logo?: string;
 };
 
 export const SAMPLE_ADS: SampleAd[] = [
+  {
+    id: "dagin",
+    advertiser: "다진",
+    mark: "다",
+    markColor: "#4F46E5",
+    title: "기업 분석, 쉬운 말로",
+    body: "오늘 시장이 왜 움직였는지, 그 회사가 뭘 하는지 쉬운 말로 알려 줘요. 모의투자도 해 볼 수 있어요",
+    cta: "둘러보기",
+    url: "https://dagin.pro/",
+    logo: "https://dagin.pro/icons/app-icon-192.png",
+  },
   {
     id: "move",
     advertiser: "반짝이사",
@@ -54,6 +70,9 @@ export const SAMPLE_ADS: SampleAd[] = [
     cta: "무료 받기",
   },
 ];
+
+// 전면 광고로 보여 주는 광고(다진)
+export const INTERSTITIAL_AD_ID = "dagin";
 
 // 지도 광고창이 다음 광고로 넘어가는 간격
 export const AD_ROTATE_MS = 8000;

@@ -19,6 +19,9 @@ import type { Repository } from "../src/api/repository";
 import { ApiError } from "../src/api/client";
 import { SCHOOLS, SCHOOL_META } from "../src/api/fixtures";
 import { AD_ROTATE_MS, SAMPLE_ADS } from "../src/components/adSamples";
+import { Linking } from "react-native";
+
+const dagin = SAMPLE_ADS.find((a) => a.id === "dagin")!;
 
 vi.mock("expo-location", () => ({}));
 vi.mock("../src/components/Sheet", () => ({
@@ -191,12 +194,51 @@ describe("작은 광고창 자리 (#129)", () => {
       vi.useRealTimers();
     }
   });
+  it("다진 광고는 맨 앞에서 지도 광고로 먼저 보이고, 누르면 dagin.pro를 연다", () => {
+    const open = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    try {
+      setup();
+      const ad = screen.getByTestId("ad-slot-map");
+      expect(ad.textContent).toContain("다진");
+      fireEvent.click(screen.getByLabelText("다진 광고 열기"));
+      expect(open).toHaveBeenCalledWith("https://dagin.pro/");
+      // 닫기를 누르면 사이트를 열지 않고 닫기만 한다
+      open.mockClear();
+      fireEvent.click(screen.getByLabelText("광고 닫기"));
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
+  });
+  it("주소 없는 견본 광고는 눌러도 아무것도 열지 않는다", () => {
+    vi.useFakeTimers();
+    const open = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    try {
+      setup();
+      act(() => {
+        vi.advanceTimersByTime(AD_ROTATE_MS);
+      });
+      expect(screen.getByTestId("ad-slot-map").textContent).toContain(
+        SAMPLE_ADS[1].advertiser,
+      );
+      expect(screen.queryByLabelText(/광고 열기/)).toBeNull();
+      fireEvent.click(screen.getByText(SAMPLE_ADS[1].title));
+      expect(open).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+      vi.useRealTimers();
+    }
+  });
   it("견본 광고주는 모두 지어낸 이름이고 문구가 비어 있지 않다", () => {
     expect(new Set(SAMPLE_ADS.map((a) => a.id)).size).toBe(SAMPLE_ADS.length);
     for (const a of SAMPLE_ADS) {
       expect(a.advertiser && a.title && a.body && a.cta).toBeTruthy();
       expect(a.mark).toHaveLength(1);
+      // 누르는 광고는 https 주소만 쓴다
+      if (a.url) expect(a.url.startsWith("https://")).toBe(true);
     }
+    // 주소가 있는 광고는 다진 하나뿐이다
+    expect(SAMPLE_ADS.filter((a) => a.url).map((a) => a.id)).toEqual(["dagin"]);
   });
   it("닫으면 지도 광고창이 사라진다", () => {
     setup();
@@ -259,7 +301,9 @@ describe("시작 전면 광고", () => {
     await open();
     const ad = screen.getByRole("dialog", { name: "전면 광고" });
     expect(ad.textContent).toContain("광고");
-    expect(ad.textContent).toContain(SAMPLE_ADS[2].title);
+    // 전면 광고는 직접 홍보하는 다진 광고다
+    expect(ad.textContent).toContain("다진");
+    expect(ad.textContent).toContain(dagin.title);
     // 처음에는 남은 시간을 보여 주고 눌러도 닫히지 않는다
     fireEvent.click(
       screen.getByLabelText(`${INTERSTITIAL_CLOSE_SEC}초 후 광고 닫기`),
@@ -272,6 +316,18 @@ describe("시작 전면 광고", () => {
     expect(screen.queryByTestId("ad-interstitial")).toBeNull();
     // 그냥 닫으면 다음 실행에는 다시 뜬다
     expect(localStorage.length).toBe(0);
+  });
+  it("전면 광고 내용을 누르면 dagin.pro를 연다", async () => {
+    vi.useFakeTimers();
+    const openUrl = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
+    try {
+      setup({ interstitialAd: true });
+      await open();
+      fireEvent.click(inAd("다진 광고 열기"));
+      expect(openUrl).toHaveBeenCalledWith("https://dagin.pro/");
+    } finally {
+      openUrl.mockRestore();
+    }
   });
   it("아래 '닫기'로도 닫힌다", async () => {
     vi.useFakeTimers();
