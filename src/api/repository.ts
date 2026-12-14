@@ -542,8 +542,7 @@ export class Repository {
       signal,
     );
   }
-  // 단지에서 가까운 지하철역·버스정류장. 서버 API가 아직 없어 실제 모드는 null(준비 중)이다.
-  // 백엔드가 /complexes/{id}/stations를 올리면 STATIONS_API를 true로 바꾼다
+  // 단지에서 가까운 지하철역·버스정류장. 배포 서버에 아직 API가 없으면(404) null(준비 중)이다
   stations(
     complexId: string,
     signal?: AbortSignal,
@@ -556,11 +555,16 @@ export class Repository {
           : null,
       );
     }
-    if (!STATIONS_API) return Promise.resolve(null);
-    return this.client.get<Stations>(
-      `/complexes/${encodeURIComponent(complexId)}/stations`,
-      signal,
-    );
+    return this.client
+      .get<Stations>(
+        `/complexes/${encodeURIComponent(complexId)}/stations`,
+        signal,
+      )
+      .catch((e) => {
+        if (e instanceof ApiError && e.code === "RESOURCE_NOT_FOUND")
+          return null;
+        throw e;
+      });
   }
   // 단지 주변 놀거리 개수(카카오)
   leisure(
@@ -936,9 +940,6 @@ function distanceM(lat1: number, lng1: number, lat2: number, lng2: number) {
       Math.sin(((lng2 - lng1) * r) / 2) ** 2;
   return 2 * 6371000 * Math.asin(Math.sqrt(a));
 }
-
-// 서버에 /complexes/{id}/stations가 생기면 true
-export const STATIONS_API = false;
 
 // 샘플 값이 단지마다 달라지도록 id로 고정된 수를 만든다
 function seeded(id: string, salt: number) {
