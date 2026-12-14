@@ -70,7 +70,6 @@ function renderFull(repo: any) {
       stage="full"
       onStage={() => {}}
       onHelp={() => {}}
-      notify={() => {}}
       unit="평"
     />,
   );

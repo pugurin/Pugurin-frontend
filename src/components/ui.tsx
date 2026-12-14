@@ -521,13 +521,6 @@ export const s = StyleSheet.create({
     marginTop: 12,
     gap: 12,
   },
-  // 보류·빈 자리 표시용 점선 칸
-  dashed: {
-    backgroundColor: C.surface,
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: C.light,
-  },
   rule: { height: 1, backgroundColor: C.rule },
   screen: { flex: 1, backgroundColor: C.bg },
   link: { color: C.accent, textDecorationLine: "underline" },

@@ -221,11 +221,6 @@ export function RegionContent({
           </Section>
         </View>
       </View>
-      <View style={[s.card, s.dashed]}>
-        <T color={C.light} size={14}>
-          ⏸ 주변 중개사 연결은 보류 중이에요
-        </T>
-      </View>
       <Notice date={date} mode={repo.mode} />
     </>
   );
@@ -294,7 +289,6 @@ export function ComplexContent({
   stage,
   onStage,
   onHelp,
-  notify,
   unit,
   onUnit,
   onAuction,
@@ -306,7 +300,6 @@ export function ComplexContent({
   stage: SheetStage;
   onStage: (s: SheetStage) => void;
   onHelp: (name: string) => void;
-  notify: (s: string) => void;
   unit: "평" | "㎡";
   onUnit?: (u: "평" | "㎡") => void;
   onAuction?: (id: string) => void;
@@ -964,15 +957,6 @@ export function ComplexContent({
           {stage === "full" && filters.deal_type !== "monthly" && (
             <LoanCalculator sale={latestSale(sales, a?.exclusive_area_m2)} />
           )}
-          <Pressable
-            onPress={() => notify("중개사 연결은 보류 중이에요")}
-            accessibilityRole="button"
-            style={[s.card, s.dashed, { marginTop: 16 }]}
-          >
-            <T size={15} color={C.light}>
-              ⏸ 주변 중개사 연결 · 보류
-            </T>
-          </Pressable>
           <Notice date={meta?.data_as_of} mode={meta?.data_mode ?? repo.mode} />
         </>
       )}
