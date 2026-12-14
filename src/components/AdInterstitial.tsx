@@ -2,9 +2,10 @@ import React, { useEffect, useState } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { C } from "../theme/tokens";
 import { Icon, T } from "./ui";
-import { SAMPLE_ADS } from "./adSamples";
+import { INTERSTITIAL_AD_ID, SAMPLE_ADS } from "./adSamples";
+import { AdMark, openAd } from "./AdSlot";
 
-// 앱을 열면 한 번 화면을 덮는 전면 광고. 광고 업체가 정해지기 전까지 견본 광고를 그린다.
+// 앱을 열면 한 번 화면을 덮는 전면 광고. 광고 업체가 정해지기 전까지 직접 홍보하는 다진 광고를 그린다.
 // 광고 업체 정책상 화면 내용을 계속 가리는 배너는 안 되고, 닫을 수 있는 전면 광고는 된다.
 // 닫기는 몇 초 뒤에 눌린다. 그동안 남은 시간을 보여 준다
 export const INTERSTITIAL_CLOSE_SEC = 3;
@@ -13,14 +14,14 @@ export function AdInterstitial({
   visible,
   onClose,
   onHideToday,
-  index = 2,
+  adId = INTERSTITIAL_AD_ID,
 }: {
   visible: boolean;
   onClose: () => void;
   // "오늘 하루 보지 않기"를 누르면 부른다. 닫는 것까지 여기서 한다
   onHideToday: () => void;
-  // 보여 줄 견본 광고 순서. 지도·시트 광고와 겹치지 않게 기본은 세 번째
-  index?: number;
+  // 보여 줄 광고. 기본은 다진
+  adId?: string;
 }) {
   const [left, setLeft] = useState(INTERSTITIAL_CLOSE_SEC);
   useEffect(() => {
@@ -33,7 +34,7 @@ export function AdInterstitial({
     return () => clearInterval(id);
   }, [visible]);
   const ready = left === 0;
-  const ad = SAMPLE_ADS[index % SAMPLE_ADS.length];
+  const ad = SAMPLE_ADS.find((a) => a.id === adId) ?? SAMPLE_ADS[0];
   return (
     <Modal
       visible={visible}
@@ -68,75 +69,78 @@ export function AdInterstitial({
             overflow: "hidden",
           }}
         >
-          {/* 큰 그림 자리. 광고 SDK가 붙으면 광고 이미지가 들어간다 */}
-          <View
-            style={{
-              flex: 1,
-              backgroundColor: ad.markColor,
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 28,
-              gap: 14,
-            }}
+          {/* 광고 내용. 주소가 있는 광고는 어디를 눌러도 사이트를 연다 */}
+          <Pressable
+            accessibilityRole={ad.url ? "link" : undefined}
+            accessibilityLabel={
+              ad.url ? `${ad.advertiser} 광고 열기` : undefined
+            }
+            disabled={!ad.url}
+            onPress={() => openAd(ad)}
+            style={{ flex: 1 }}
           >
-            <View
-              aria-hidden
-              style={{
-                width: 96,
-                height: 96,
-                borderRadius: 24,
-                backgroundColor: "rgba(255,255,255,.18)",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <T size={48} bold color="#FFFFFF">
-                {ad.mark}
-              </T>
-            </View>
-            <T size={30} bold color="#FFFFFF" style={{ textAlign: "center" }}>
-              {ad.title}
-            </T>
-          </View>
-          <View style={{ padding: 20, gap: 8 }}>
-            <View
-              style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
-            >
-              <View
-                style={{
-                  paddingHorizontal: 5,
-                  borderRadius: 4,
-                  borderWidth: 1,
-                  borderColor: C.light,
-                }}
-              >
-                <T size={12} bold color={C.muted}>
-                  광고
-                </T>
-              </View>
-              <T size={14} color={C.muted}>
-                {ad.advertiser}
-              </T>
-            </View>
-            <T size={17} color={C.ink2}>
-              {ad.body}
-            </T>
-            {/* 누를 자리 모양만 그린다. 광고를 눌렀을 때 여는 곳은 광고 SDK가 정한다 */}
+            {/* 큰 그림 자리. 광고 SDK가 붙으면 광고 이미지가 들어간다 */}
             <View
               style={{
-                marginTop: 8,
-                minHeight: 54,
-                borderRadius: 14,
+                flex: 1,
                 backgroundColor: ad.markColor,
                 alignItems: "center",
                 justifyContent: "center",
+                padding: 28,
+                gap: 14,
               }}
             >
-              <T size={18} bold color="#FFFFFF">
-                {ad.cta}
+              <AdMark
+                ad={ad}
+                size={96}
+                radius={24}
+                fontSize={48}
+                backdrop="rgba(255,255,255,.18)"
+              />
+              <T size={30} bold color="#FFFFFF" style={{ textAlign: "center" }}>
+                {ad.title}
               </T>
             </View>
-          </View>
+            <View style={{ padding: 20, gap: 8 }}>
+              <View
+                style={{ flexDirection: "row", alignItems: "center", gap: 6 }}
+              >
+                <View
+                  style={{
+                    paddingHorizontal: 5,
+                    borderRadius: 4,
+                    borderWidth: 1,
+                    borderColor: C.light,
+                  }}
+                >
+                  <T size={12} bold color={C.muted}>
+                    광고
+                  </T>
+                </View>
+                <T size={14} color={C.muted}>
+                  {ad.advertiser}
+                </T>
+              </View>
+              <T size={17} color={C.ink2}>
+                {ad.body}
+              </T>
+              {/* 누를 자리 모양. 눌리는 건 광고 내용 전체다 */}
+              <View
+                style={{
+                  marginTop: 8,
+                  minHeight: 54,
+                  borderRadius: 14,
+                  backgroundColor: ad.markColor,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <T size={18} bold color="#FFFFFF">
+                  {ad.cta}
+                </T>
+              </View>
+            </View>
+          </Pressable>
           {/* 닫기: 시간이 지나기 전에는 남은 초를 보여 주고 눌리지 않는다 */}
           <Pressable
             accessibilityRole="button"
