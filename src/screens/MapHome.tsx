@@ -1323,7 +1323,6 @@ export function MapHome({
           stage={desktop ? "full" : stage}
           onStage={setStage}
           onHelp={onHelp}
-          notify={notify}
           unit={unit}
           onUnit={onUnit}
           onAuction={(id) => {

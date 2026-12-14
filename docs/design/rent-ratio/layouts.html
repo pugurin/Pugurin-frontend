@@ -169,7 +169,6 @@ function render(id) {
         </div>
         ${body}
       </div>
-      <div class="dashed">⏸ 주변 중개사 연결 · 보류</div>
     </div>`;
   el.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { st.tab = b.dataset.tab; render(id); });
   el.querySelectorAll("[data-pay]").forEach(b => b.onclick = () => { st.pay = +b.dataset.pay; render(id); });
