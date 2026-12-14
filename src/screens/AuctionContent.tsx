@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { Linking, Platform, Pressable, View } from "react-native";
 import type { Repository } from "../api/repository";
 import type { Auction, AuctionDetail, AuctionResult, Meta } from "../api/types";
@@ -243,6 +243,7 @@ export function AuctionContent({
   onStage,
   unit,
   notify,
+  onReady,
 }: {
   id: string;
   repo: Repository;
@@ -250,6 +251,8 @@ export function AuctionContent({
   onStage: (s: SheetStage) => void;
   unit: "평" | "㎡";
   notify: (m: string) => void;
+  // 경매 정보를 다 불러와 내용을 그릴 수 있는지 알린다. 그 전에는 시트 광고를 붙이지 않는다
+  onReady?: (ready: boolean) => void;
 }) {
   const [auction, setAuction] = useState<AuctionDetail | null>(null);
   const [meta, setMeta] = useState<Meta>();
@@ -275,6 +278,10 @@ export function AuctionContent({
       });
     return () => a.abort();
   }, [id, repo, retry]);
+  const ready = !!auction && auction.id === id && !error;
+  useLayoutEffect(() => {
+    onReady?.(ready);
+  }, [ready, onReady]);
   if (!auction || auction.id !== id || error)
     return (
       <StateCard

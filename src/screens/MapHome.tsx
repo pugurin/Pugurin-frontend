@@ -300,6 +300,8 @@ export function MapHome({
   const [stage, setStage] = useState<SheetStage>("peek");
   // 광고 닫기는 이번 실행 동안만 기억한다. 앱을 다시 열면 다시 보인다
   const [adClosed, setAdClosed] = useState({ map: false, sheet: false });
+  // 시트 내용을 다 불러온 단지·경매("complex:id"). 불러오는 동안 광고가 내용보다 먼저 보이지 않게 한다
+  const [sheetReady, setSheetReady] = useState<string | null>(null);
   // 지도 광고창 실제 높이. 재기 전에는 AD_HEIGHT로 둔다
   const [adHeight, setAdHeight] = useState(AD_HEIGHT);
   // 전면 광고. 지도가 먼저 보이도록 잠깐 뒤에 띄운다
@@ -1313,6 +1315,7 @@ export function MapHome({
           onStage={setStage}
           unit={unit}
           notify={notify}
+          onReady={(ok) => setSheetReady(ok ? `auction:${selected.id}` : null)}
         />
       ) : selected.kind === "complex" ? (
         <ComplexContent
@@ -1332,6 +1335,7 @@ export function MapHome({
           onAuctionList={(complexId, name) =>
             onAuctionList?.({ bbox: camera.bbox, complexId, name })
           }
+          onReady={(ok) => setSheetReady(ok ? `complex:${selected.id}` : null)}
         />
       ) : (
         <>
@@ -1358,7 +1362,9 @@ export function MapHome({
         </>
       )}
       {/* 단지·경매 상세 시트 맨 아래 광고 자리. 내용 끝에 붙어 스크롤해야 보인다 */}
+      {/* 내용을 다 불러온 뒤에만 붙인다. 불러오는 동안 광고만 먼저 보이지 않게 한다 */}
       {(selected.kind === "complex" || selected.kind === "auction") &&
+        sheetReady === `${selected.kind}:${selected.id}` &&
         !adClosed.sheet && (
           <View style={{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 20 }}>
             <AdSlot

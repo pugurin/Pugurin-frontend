@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
 import { Pressable, View, Platform, useWindowDimensions } from "react-native";
 import type { Repository } from "../api/repository";
 import type {
@@ -293,6 +293,7 @@ export function ComplexContent({
   onUnit,
   onAuction,
   onAuctionList,
+  onReady,
 }: {
   id: string;
   repo: Repository;
@@ -304,6 +305,8 @@ export function ComplexContent({
   onUnit?: (u: "평" | "㎡") => void;
   onAuction?: (id: string) => void;
   onAuctionList?: (complexId: string, name: string) => void;
+  // 단지 정보를 다 불러와 내용을 그릴 수 있는지 알린다. 그 전에는 시트 광고를 붙이지 않는다
+  onReady?: (ready: boolean) => void;
 }) {
   const { width } = useWindowDimensions();
   const twoColumns = Platform.OS === "web" && width >= 768 && width < 1024;
@@ -512,6 +515,11 @@ export function ComplexContent({
       .catch(() => {});
     return () => abort.abort();
   }, [complex?.region_code, complex?.property_type, repo, filters, retry]);
+  // 그리기 전에 알려서, 불러오는 동안 광고가 한 번이라도 먼저 보이지 않게 한다
+  const ready = !!complex && !error;
+  useLayoutEffect(() => {
+    onReady?.(ready);
+  }, [ready, onReady]);
   if (!complex || error)
     return (
       <>

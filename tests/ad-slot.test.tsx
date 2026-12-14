@@ -21,11 +21,18 @@ import { SCHOOLS, SCHOOL_META } from "../src/api/fixtures";
 import { AD_ROTATE_MS, SAMPLE_ADS } from "../src/components/adSamples";
 
 vi.mock("expo-location", () => ({}));
+const sheetState = vi.hoisted(() => ({ ready: true }));
 vi.mock("../src/components/Sheet", () => ({
   Sheet: ({ children }: any) => <aside>{children}</aside>,
 }));
 vi.mock("../src/screens/MarketSheets", () => ({
-  ComplexContent: () => <p>단지 상세</p>,
+  // 단지 정보를 다 불러왔는지는 sheetState.ready로 정한다. 불러오는 중이면 실제 화면처럼 안내 글만 그린다
+  ComplexContent: ({ onReady }: any) => {
+    React.useLayoutEffect(() => {
+      onReady?.(sheetState.ready);
+    });
+    return <p>{sheetState.ready ? "단지 상세" : "정보를 불러오는 중…"}</p>;
+  },
   RegionContent: ({ onComplex }: any) => (
     <button onClick={() => onComplex("c1")}>단지 열기</button>
   ),
@@ -221,6 +228,27 @@ describe("작은 광고창 자리 (#129)", () => {
     expect(sheetAd.textContent).toContain(SAMPLE_ADS[1].body);
     fireEvent.click(screen.getByLabelText("광고 닫기"));
     expect(screen.queryByTestId("ad-slot-sheet")).toBeNull();
+  });
+  it("단지 정보를 불러오는 동안에는 시트 광고를 붙이지 않고, 다 불러오면 붙인다", async () => {
+    sheetState.ready = false;
+    try {
+      setup();
+      await waitFor(() => {
+        fireEvent.click(screen.getByText("해운대구 누르기"));
+        expect(screen.getByText("단지 열기")).toBeTruthy();
+      });
+      fireEvent.click(screen.getByText("단지 열기"));
+      await screen.findByText("정보를 불러오는 중…");
+      // 불러오는 중에는 광고만 먼저 보이지 않는다
+      expect(screen.queryByTestId("ad-slot-sheet")).toBeNull();
+      // 다 불러오면 광고가 내용 아래에 붙는다
+      sheetState.ready = true;
+      fireEvent.click(screen.getByText("지도 이동"));
+      await screen.findByText("단지 상세");
+      expect(screen.getByTestId("ad-slot-sheet")).toBeTruthy();
+    } finally {
+      sheetState.ready = true;
+    }
   });
 });
 
