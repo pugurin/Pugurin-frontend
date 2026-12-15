@@ -86,6 +86,7 @@ import { tooWide } from "../state/leisureExplore";
 import { AdSlot } from "../components/AdSlot";
 import { AdInterstitial } from "../components/AdInterstitial";
 import { hideInterstitialToday, interstitialHiddenToday } from "../state/adHide";
+import type { MapView } from "../state/pendingMapView";
 import {
   RedevelopmentContent,
   RedevelopmentZoneContent,
@@ -147,6 +148,8 @@ export function MapHome({
   onHospitals,
   redevelopments = false,
   onRedevelopments,
+  restoreView,
+  onView,
 }: {
   repo: Repository;
   filters: Filters;
@@ -204,6 +207,10 @@ export function MapHome({
   // 재개발 레이어. 켜면 줌 12 이상에서 진행 중인 정비사업 구역을 마커로 그린다
   redevelopments?: boolean;
   onRedevelopments?: (on: boolean) => void;
+  // 로그인하러 나갔다 돌아왔을 때 되살릴 화면. 있으면 내 위치 대신 그 자리로 가고 시트를 다시 연다
+  restoreView?: MapView | null;
+  // 지도 위치·열린 단지·경매 시트가 바뀔 때 알린다. 로그인하러 나가기 전에 남겨 둔다
+  onView?: (v: MapView) => void;
 }) {
   const { width, height } = useWindowDimensions();
   const desktop = Platform.OS === "web" && width >= 1024;
@@ -299,6 +306,23 @@ export function MapHome({
     | null
   >(null);
   const [stage, setStage] = useState<SheetStage>("peek");
+  // 지금 화면을 알린다. 시트는 단지·경매만 넘긴다(로그인에서 돌아와 되살릴 수 있는 것)
+  const selectedKey =
+    selected?.kind === "complex" || selected?.kind === "auction"
+      ? `${selected.kind}:${selected.id}`
+      : "";
+  useEffect(() => {
+    if (!onView) return;
+    onView({
+      lat: camera.lat,
+      lng: camera.lng,
+      zoom: camera.zoom,
+      ...(selected?.kind === "complex" || selected?.kind === "auction"
+        ? { selected: { kind: selected.kind, id: selected.id } }
+        : {}),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera.lat, camera.lng, camera.zoom, selectedKey]);
   // 광고 닫기는 이번 실행 동안만 기억한다. 앱을 다시 열면 다시 보인다
   const [adClosed, setAdClosed] = useState({ map: false, sheet: false });
   // 시트 내용을 다 불러온 단지·경매("complex:id"). 불러오는 동안 광고가 내용보다 먼저 보이지 않게 한다
@@ -1139,8 +1163,22 @@ export function MapHome({
       setLocating(false);
     }
   };
-  // 첫 실행이면 위치 안내 모달, 이미 허용했으면 바로 내 위치에서 시작한다(#92)
+  // 첫 실행이면 위치 안내 모달, 이미 허용했으면 바로 내 위치에서 시작한다(#92).
+  // 로그인에서 돌아왔으면 내 위치 대신 보던 자리와 시트로 돌아간다
   useEffect(() => {
+    if (restoreView) {
+      move({
+        type: "move",
+        lat: restoreView.lat,
+        lng: restoreView.lng,
+        zoom: restoreView.zoom,
+      });
+      if (restoreView.selected) {
+        setSelected(restoreView.selected);
+        setStage("peek");
+      }
+      return;
+    }
     let alive = true;
     void initialLocationStart().then((start) => {
       if (!alive) return;
