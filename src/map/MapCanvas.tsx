@@ -39,6 +39,7 @@ export default function MapCanvas(p: MapProps) {
       p.auctions,
       p.schools,
       p.redevelopments,
+      p.leisure,
       p.picks,
       p.property,
       p.unit,

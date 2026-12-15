@@ -581,7 +581,7 @@ export class Repository {
       signal,
     );
   }
-  // 지도 화면 안 놀거리 목록(볼거리 탐색)
+  // 지도 화면 안 놀거리 목록(놀거리 탐색)
   leisurePlaces(
     bbox: BBox,
     kinds: LeisureKind[],

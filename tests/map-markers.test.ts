@@ -2,9 +2,13 @@ import { describe, it, expect } from "vitest";
 import {
   auctionItems,
   markerItems,
+  leisureItems,
   markerLines,
   schoolItems,
 } from "../src/map/markers";
+import { LEISURE_GLYPH } from "../src/map/leisureGlyphs";
+import { markerState } from "../src/map/bridge";
+import type { LeisurePlace } from "../src/api/types";
 import { C } from "../src/theme/tokens";
 import type {
   Auction,
@@ -386,5 +390,58 @@ describe("학교 마커", () => {
       rank: 0,
       color: "#5B3FA0",
     });
+  });
+});
+
+
+const fun = (over: Partial<LeisurePlace> = {}): LeisurePlace => ({
+  id: "k1",
+  kind: "karaoke",
+  name: "스타노래연습장",
+  category: "노래방",
+  address: "부산 부산진구 1",
+  phone: null,
+  lat: 35.157,
+  lng: 129.059,
+  place_url: null,
+  image: null,
+  ...over,
+});
+
+describe("놀거리 마커", () => {
+  it("놀거리는 업종 그림과 가게 이름으로, 좌표에 그린다", () => {
+    const [m] = leisureItems([fun()], null);
+    expect(m).toMatchObject({
+      id: "leisure:k1",
+      lat: 35.157,
+      lng: 129.059,
+      amount: "스타노래연습장",
+      leisure: "karaoke",
+      glyph: LEISURE_GLYPH.karaoke,
+    });
+    expect(m.rank).toBeGreaterThan(0);
+  });
+  it("고른 놀거리는 가장 먼저 자리를 잡는다", () => {
+    const items = leisureItems([fun(), fun({ id: "k2", kind: "bowling" })], "leisure:k2");
+    expect(items.find((i) => i.id === "leisure:k2")!.rank).toBe(0);
+    expect(items.find((i) => i.id === "leisure:k1")!.rank).toBeGreaterThan(0);
+  });
+  it("업종마다 그림이 있다", () => {
+    for (const kind of ["pc_room", "karaoke", "board_game", "escape_room", "billiards", "bowling"] as const)
+      expect(LEISURE_GLYPH[kind]).toMatch(/^<(path|circle|rect|line|polyline)/);
+  });
+  it("지도 상태에 놀거리 마커가 실린다", () => {
+    const state = markerState({
+      markers: [],
+      leisure: [fun()],
+      property: "apartment",
+      selected: null,
+      unit: "평",
+      base: "normal",
+      cadastral: false,
+      initial: { lat: 35.15, lng: 129.05, zoom: 15, bbox: [129, 35, 129.1, 35.2] },
+      onEvent: () => {},
+    });
+    expect(state.items.map((i) => i.id)).toContain("leisure:k1");
   });
 });

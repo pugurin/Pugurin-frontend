@@ -100,6 +100,14 @@ function addStyle() {
     '.pg-marker.school .name{font-size:11px;font-weight:700}' +
     // 겹친 학교는 점 대신 이름 없는 작은 배지로 그린다. 칸 테두리와 도형 사이 여백은 그대로 둔다
     '.pg-marker.school.compact{padding:0 1px;gap:0}' +
+    // 놀거리: 꼬리 없는 흰 칸. 업종 바탕색 원 안에 업종 그림, 오른쪽에 가게 이름. 고르면 회남색으로 채운다
+    '.pg-marker.leisure{display:flex;align-items:center;gap:4px;height:28px;box-sizing:border-box;padding:0 9px 0 3px;border-radius:999px;border:1.5px solid ' + INK + ';background:' + PAPER + ';color:' + INK + '}' +
+    '.pg-marker.leisure:after{display:none}' +
+    '.pg-marker.leisure .badge{flex:none;width:22px;height:22px;border-radius:50%;background:var(--color);color:' + INK + ';display:flex;align-items:center;justify-content:center}' +
+    '.pg-marker.leisure svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
+    '.pg-marker.leisure .name{font-size:11px;font-weight:700;max-width:110px;overflow:hidden;text-overflow:ellipsis}' +
+    '.pg-marker.leisure.compact{padding:0 1.5px;gap:0}' +
+    '.pg-marker.leisure.sel{background:' + INK + ';color:' + PAPER + ';transform:scale(1.12)}' +
     '.pg-area{border:1.5px solid ' + HOSPITAL_COLOR + ';border-radius:999px;background:#fff;color:' + HOSPITAL_COLOR + ';padding:1px 7px;font:700 11px/1.4 Pretendard,-apple-system,sans-serif;white-space:nowrap;cursor:pointer}' +
     // 단지 마커 오른쪽 위 모서리의 경매 배지. 겹침 계산에는 넣지 않는다
     '.pg-marker .pg-tag{position:absolute;top:-10px;right:-10px;border:1.5px solid var(--tag);border-radius:999px;background:' + PAPER + ';color:var(--tag);padding:1px 5px;font:700 11px/1.3 Pretendard,-apple-system,sans-serif;cursor:pointer}' +
@@ -125,6 +133,8 @@ window.pugurinKakaoMap = function (el, config, send) {
   var SCHOOL_BADGE_X = 14.5;
   // AI 추천 번호 원(30px) 가운데. 이 점을 좌표에 맞춘다
   var PICK_NUM_X = 15;
+  // 놀거리 칸에서 업종 원 가운데까지(테두리 1.5 + 왼쪽 여백 3 + 원 반 11). 원 가운데를 좌표에 둔다
+  var LEISURE_BADGE_X = 15.5;
   // 꼬리 높이. 꼬리는 상자 밖(bottom:-7px)에 그려져 offsetHeight에 들어가지 않는다
   var TAIL = 6;
   var map = null, destroyed = false, overlays = [], shapes = [], zones = [], pending = null, markerClick = 0;
@@ -157,6 +167,20 @@ window.pugurinKakaoMap = function (el, config, send) {
     return button;
   }
 
+  // 놀거리: <badge><svg/></badge><name/>. glyph는 앱이 정한 업종 그림(SVG 안쪽)만 온다
+  function leisureButton(button, m) {
+    button.className = 'pg-marker leisure' + (m.rank === 0 ? ' sel' : '');
+    button.setAttribute('aria-label', m.amount + ' 지도에서 보기');
+    var badge = document.createElement('span'), name = document.createElement('span');
+    badge.className = 'badge';
+    badge.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (m.glyph || '') + '</svg>';
+    name.className = 'name';
+    name.textContent = m.amount;
+    button.appendChild(badge);
+    button.appendChild(name);
+    return button;
+  }
+
   function pickButton(button, m) {
     button.className = 'pg-pick';
     button.setAttribute('aria-label', [m.title, m.amount, m.sub].filter(Boolean).join(' '));
@@ -178,6 +202,7 @@ window.pugurinKakaoMap = function (el, config, send) {
     button.style.setProperty('--color', m.color);
     if (m.pick) return pickButton(button, m);
     if (m.school) return schoolButton(button, m);
+    if (m.leisure) return leisureButton(button, m);
     button.className = 'pg-marker' + (m.region ? ' region' : '') + (m.auction ? ' auction' : '') + (m.redev ? ' redev' : '') + (m.rank === 0 ? ' sel' : '');
     button.setAttribute('aria-label', [m.title, m.amount, m.sub].filter(Boolean).join(' '));
     [[m.title, 'sub'], [m.amount, 'amount'], [m.sub, 'sub']].forEach(function (line) {
@@ -236,16 +261,16 @@ window.pugurinKakaoMap = function (el, config, send) {
       var bw = button.offsetWidth, bh = button.offsetHeight;
       // 지역·학교 마커는 꼬리가 없어 세로 가운데를 좌표에 맞춘다.
       // 학교는 칸 가운데가 아니라 도형 배지 가운데(테두리 1.5 + 왼쪽 여백 3 + 배지 반 10 = 14.5px)를 좌표에 둔다
-      var centered = m.region || !!m.school || !!m.pick;
-      var ax = m.school && bw ? SCHOOL_BADGE_X / bw : m.pick && bw ? PICK_NUM_X / bw : 0.5;
+      var centered = m.region || !!m.school || !!m.pick || !!m.leisure;
+      var ax = m.school && bw ? SCHOOL_BADGE_X / bw : m.pick && bw ? PICK_NUM_X / bw : m.leisure && bw ? LEISURE_BADGE_X / bw : 0.5;
       var r = { left: p.x - ax * bw, right: p.x - ax * bw + bw, top: centered ? p.y - bh / 2 : p.y - bh - TAIL, bottom: centered ? p.y + bh / 2 : p.y };
       var dot = m.rank > 0 && !m.pick && rects.some(function (a) { return r.left < a.right + 3 && r.right > a.left - 3 && r.top < a.bottom + 3 && r.bottom > a.top - 3; });
-      // 학교는 점으로 줄이지 않고 학교급 도형만 남긴다. 점이면 학교인지 알아볼 수 없다
-      var compact = dot && !!m.school;
+      // 학교·놀거리는 점으로 줄이지 않고 학교급 도형·업종 그림만 남긴다. 점이면 무엇인지 알아볼 수 없다
+      var compact = dot && (!!m.school || !!m.leisure);
       if (compact) {
         button.classList.add('compact');
         button.querySelector('.name').remove();
-        button.setAttribute('aria-label', m.amount + ' 학교 보기');
+        if (m.school) button.setAttribute('aria-label', m.amount + ' 학교 보기');
       } else if (dot) {
         button.className = 'pg-marker dot';
         button.replaceChildren();
@@ -257,8 +282,8 @@ window.pugurinKakaoMap = function (el, config, send) {
       button.onclick = function () {
         markerClick = Date.now();
         send({ type: 'hover', id: null });
-        // 경매·재개발 점과 작은 학교 배지는 확대하지 않고 바로 시트를 연다
-        if (dot && !m.auction && !m.school && !m.redev) {
+        // 경매·재개발 점과 작은 학교·놀거리 배지는 확대하지 않고 바로 시트를 연다
+        if (dot && !m.auction && !m.school && !m.redev && !m.leisure) {
           map.setCenter(pos);
           map.setLevel(Math.max(1, map.getLevel() - 1), { animate: { duration: 260 } });
         } else send({ type: 'marker', id: m.id });

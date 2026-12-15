@@ -338,7 +338,7 @@ export type Leisure = {
   // 전부 못 받았거나 서버에 카카오 키가 없으면 source_unavailable
   unavailable_reason: "source_unavailable" | null;
 };
-// 지도 화면 안 놀거리 목록(`/leisure/places`, 볼거리 탐색). 화면 가운데에서 가까운 순
+// 지도 화면 안 놀거리 목록(`/leisure/places`, 놀거리 탐색). 화면 가운데에서 가까운 순
 export type LeisurePlace = {
   id: string; // 카카오 장소 ID
   kind: LeisureKind;

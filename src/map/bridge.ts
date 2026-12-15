@@ -2,6 +2,7 @@
 import { markerHover } from "./hover";
 import {
   auctionItems,
+  leisureItems,
   markerItems,
   pickItems,
   redevelopmentItems,
@@ -25,6 +26,7 @@ export const markerState = (p: MapProps) => ({
     ...auctionItems(p.auctions ?? [], p.markers, p.selected, new Date()),
     ...schoolItems(p.schools ?? [], p.selected),
     ...redevelopmentItems(p.redevelopments ?? [], p.selected),
+    ...leisureItems(p.leisure ?? [], p.selected),
   ],
 });
 export const layerState = (p: MapProps) => ({

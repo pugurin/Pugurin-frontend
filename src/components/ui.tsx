@@ -46,7 +46,7 @@ import {
   ArrowUpDown,
   Ticket,
   Monitor,
-  Mic,
+  MicVocal,
   Dices,
   KeyRound,
   CircleDot,
@@ -95,7 +95,7 @@ export const ICONS = {
   swap: ArrowUpDown,
   leisure: Ticket,
   pc_room: Monitor,
-  karaoke: Mic,
+  karaoke: MicVocal, // 손에 드는 노래방 마이크(Mic는 녹음 마이크처럼 보인다)
   board_game: Dices,
   escape_room: KeyRound,
   billiards: CircleDot,
