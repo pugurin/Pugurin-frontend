@@ -92,6 +92,12 @@ import {
   keepPendingReport,
   takeReportLink,
 } from "./src/auth/pendingReport";
+import {
+  clearMapView,
+  keepMapView,
+  takeMapView,
+  type MapView,
+} from "./src/state/pendingMapView";
 import { socialLogin } from "./src/auth/socialLogin";
 import { loadRefreshToken, saveRefreshToken } from "./src/state/secureToken";
 import {
@@ -188,6 +194,11 @@ function makeAuth(
 }
 
 // 웹 주소·세션 저장소. 리포트 링크(src/auth/pendingReport)가 쓴다
+// 웹에서만 세션 저장소에 로그인 전 지도 화면을 남긴다(앱은 로그인해도 화면이 그대로다)
+const mapViewEnv = () =>
+  Platform.OS === "web" && typeof window !== "undefined"
+    ? { storage: window.sessionStorage }
+    : null;
 const reportEnv = () => ({
   location: window.location,
   history: window.history,
@@ -326,11 +337,26 @@ export default function App() {
     title: string;
     message: string;
   } | null>(null);
-  const askLogin = (kind: InterestKind) => {
+  // 지도가 알린 지금 화면. 관심 별로 로그인하러 나가기 전에 남겨 둔다
+  const mapViewRef = useRef<MapView | null>(null);
+  // 로그인하러 나갔다 돌아왔으면 그때 보던 지도 화면. 첫 렌더에서 한 번 꺼낸다
+  const [restoreMapView] = useState(() => {
+    const env = mapViewEnv();
+    return env ? takeMapView(env) : null;
+  });
+  const forgetMapView = () => {
+    const env = mapViewEnv();
+    if (env) clearMapView(env);
+  };
+  const askLogin = (kind: InterestKind, fromStar = false) => {
     if (!auth) {
       notify("지금은 로그인을 쓸 수 없어요");
       return;
     }
+    // 관심 별을 눌렀으면 로그인 뒤 보던 지도 위치·시트로 돌아오게 남겨 둔다
+    const env = mapViewEnv();
+    if (fromStar && env && mapViewRef.current)
+      keepMapView(env, mapViewRef.current);
     setLoginAsk({
       title: `관심 ${kind === "complex" ? "단지" : "경매"}는 로그인하면 저장돼요`,
       message:
@@ -386,7 +412,7 @@ export default function App() {
     repo,
     (m) => notify(m),
     id && session ? session.user.id : null,
-    (kind) => askLogin(kind),
+    (kind) => askLogin(kind, true),
   );
   // 이번에 열어 본 리포트 id. 읽음 POST가 끝나기 전에 알림함으로 돌아와도 읽은 것으로 보인다
   const [openedReports, setOpenedReports] = useState<ReadonlySet<string>>(
@@ -1136,6 +1162,10 @@ export default function App() {
                     }}
                     focus={focus}
                     focusAuction={auctionFocus}
+                    restoreView={restoreMapView}
+                    onView={(v) => {
+                      mapViewRef.current = v;
+                    }}
                     onHelp={onHelp}
                     notify={notify}
                     onMeta={setDataMeta}
@@ -1345,6 +1375,8 @@ export default function App() {
                     message={loginAsk.message}
                     onClose={() => {
                       setLoginAsk(null);
+                      // 로그인하지 않고 닫으면 남겨 둔 지도 화면도 지운다
+                      forgetMapView();
                       // 로그인하지 않고 닫으면 링크로 열려던 리포트는 접는다
                       if (pendingReport) {
                         clearPendingReport(reportEnv());
@@ -1353,10 +1385,13 @@ export default function App() {
                     }}
                     onSession={(next) => {
                       setLoginAsk(null);
+                      // 페이지를 떠나지 않고 로그인됐으면(샘플 등) 지도가 그대로라 지운다
+                      forgetMapView();
                       signedIn(next, false);
                     }}
                     onSignup={(signup) => {
                       setLoginAsk(null);
+                      forgetMapView();
                       // 알림함 위 로그인 시트에서 넘어왔으면 표시해 둔다
                       setRoute((r) => ({
                         kind: "signup",
