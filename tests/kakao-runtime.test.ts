@@ -783,3 +783,54 @@ describe("AI 추천 마커", () => {
     ]);
   });
 });
+
+
+describe("놀거리 마커", () => {
+  const fun = {
+    id: "k1",
+    kind: "karaoke" as const,
+    name: "스타노래연습장",
+    category: "노래방",
+    address: "부산 부산진구 1",
+    phone: null,
+    lat: 35.15,
+    lng: 129.14,
+    place_url: null,
+    image: null,
+  };
+  const leisureOverlay = () =>
+    fake.shapes.find((s) => s.map && s.options.content?.classList?.contains("leisure"))!;
+
+  it("업종 그림(svg)과 가게 이름으로 그리고, 누르면 그 놀거리를 알린다", () => {
+    const { events } = start("test-key", props({ markers: [], leisure: [fun] }));
+    const button: HTMLButtonElement = leisureOverlay().options.content;
+    expect(button.className).toBe("pg-marker leisure");
+    expect(button.querySelector("svg")).toBeTruthy();
+    expect(button.querySelector(".name")!.textContent).toBe("스타노래연습장");
+    expect(button.getAttribute("aria-label")).toBe("스타노래연습장 지도에서 보기");
+    button.click();
+    expect(events).toContainEqual({ type: "marker", id: "leisure:k1" });
+  });
+
+  it("고른 놀거리는 진하게 그린다", () => {
+    start("test-key", props({ markers: [], leisure: [fun], selected: "leisure:k1" }));
+    expect(leisureOverlay().options.content.className).toBe("pg-marker leisure sel");
+  });
+
+  it("놀거리끼리 겹치면 뒤의 것은 이름 없이 업종 그림만 남긴다(점으로 줄이지 않는다)", () => {
+    start("test-key", props({ markers: [], leisure: [fun, { ...fun, id: "k2", name: "옆노래방" }] }));
+    const buttons: HTMLButtonElement[] = fake.shapes
+      .filter((s) => s.map && s.options.content?.classList?.contains("leisure"))
+      .map((s) => s.options.content);
+    expect(buttons).toHaveLength(2);
+    const small = buttons.find((b) => b.classList.contains("compact"))!;
+    expect(small.querySelector(".name")).toBeNull();
+    expect(small.querySelector("svg")).toBeTruthy();
+    expect(small.getAttribute("aria-label")).toBe("옆노래방 지도에서 보기");
+  });
+
+  it("놀거리를 보는 동안에는 놀거리가 단지 가격 마커보다 먼저 자리를 잡는다", () => {
+    start("test-key", props({ leisure: [fun] }));
+    expect(leisureOverlay().options.content.classList.contains("compact")).toBe(false);
+  });
+});

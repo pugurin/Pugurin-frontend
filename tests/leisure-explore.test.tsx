@@ -57,7 +57,7 @@ function fakeRepo(impl: (...a: any[]) => Promise<any>) {
   return { repo: { leisurePlaces } as unknown as Repository, leisurePlaces };
 }
 
-describe("볼거리 탐색 계산", () => {
+describe("놀거리 탐색 계산", () => {
   it("0.2도보다 넓은 화면은 너무 넓다", () => {
     expect(tooWide(BOX)).toBe(false);
     expect(tooWide([129.0, 35.0, 129.3, 35.1])).toBe(true);
@@ -102,27 +102,60 @@ describe("샘플 모드", () => {
   });
 });
 
-describe("볼거리 탐색 시트", () => {
-  it("사진 카드를 보이고, 누르면 카카오맵 장소를 연다", async () => {
+describe("놀거리 탐색 시트", () => {
+  it("사진 카드를 보이고, 누르면 카카오맵이 아니라 우리 지도에서 그 놀거리를 고른다", async () => {
     const { repo, leisurePlaces } = fakeRepo(async () =>
       page([place(0), place(1, { image: null, kind: "bowling", name: "볼링장1", category: "볼링장" })], 2),
     );
     const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
-    render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
-    expect(await screen.findByText("이 지역 볼거리 2곳")).toBeTruthy();
+    const onSelect = vi.fn();
+    render(
+      <LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} onSelect={onSelect} />,
+    );
+    expect(await screen.findByText("이 지역 놀거리 2곳")).toBeTruthy();
     expect(leisurePlaces).toHaveBeenCalledWith(BOX, [], 0, 10, expect.anything());
     expect(screen.getByLabelText("노래방0 사진")).toBeTruthy();
     // 사진이 없으면 업종 그림
     expect(screen.getByText("사진이 없어요")).toBeTruthy();
     expect(screen.queryByText("이 지역에서 다시 찾기")).toBeNull();
-    fireEvent.click(screen.getByRole("link", { name: /노래방0, 코인노래방/ }));
-    expect(openURL).toHaveBeenCalledWith("http://place.map.kakao.com/0");
+    fireEvent.click(screen.getByRole("button", { name: /노래방0, 코인노래방/ }));
+    expect(onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: "p0" }));
+    expect(openURL).not.toHaveBeenCalled();
+  });
+
+  it("지도에서 고른 놀거리 카드는 고른 상태로 보인다", async () => {
+    const { repo } = fakeRepo(async () => page([place(0), place(1)], 2));
+    render(
+      <LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} selectedId="p1" />,
+    );
+    const card = await screen.findByRole("button", { name: /노래방1, 코인노래방/ });
+    expect(card.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("button", { name: /노래방0, 코인노래방/ }).getAttribute("aria-selected")).not.toBe("true");
+  });
+
+  it("불러온 놀거리 목록을 지도에 알린다(더 보기까지 이어서)", async () => {
+    const { repo } = fakeRepo(async (_b, _k, offset) =>
+      offset === 0 ? page([place(0)], 2, { capped: ["karaoke"] }) : page([place(1)], 2),
+    );
+    const onItems = vi.fn();
+    render(
+      <LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} onItems={onItems} />,
+    );
+    await screen.findByText("노래방0");
+    expect(onItems).toHaveBeenLastCalledWith([expect.objectContaining({ id: "p0" })]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
+    });
+    expect(onItems).toHaveBeenLastCalledWith([
+      expect.objectContaining({ id: "p0" }),
+      expect.objectContaining({ id: "p1" }),
+    ]);
   });
 
   it("업종 칩을 고르면 그 업종만 다시 찾는다", async () => {
     const { repo, leisurePlaces } = fakeRepo(async () => page([]));
     render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
-    expect(await screen.findByText("이 지역엔 볼거리가 없어요")).toBeTruthy();
+    expect(await screen.findByText("이 지역엔 놀거리가 없어요")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "방탈출카페" }));
     });
@@ -135,7 +168,7 @@ describe("볼거리 탐색 시트", () => {
       offset === 0 ? page([place(0)], 2, { capped: ["karaoke"] }) : page([place(1)], 2),
     );
     render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
-    expect(await screen.findByText("이 지역 볼거리 2곳 이상")).toBeTruthy();
+    expect(await screen.findByText("이 지역 놀거리 2곳 이상")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
     });
@@ -162,11 +195,11 @@ describe("볼거리 탐색 시트", () => {
   it("준비 중·실패를 알린다", async () => {
     const { repo } = fakeRepo(async () => null);
     render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
-    expect(await screen.findByText("볼거리 탐색은 준비 중이에요")).toBeTruthy();
+    expect(await screen.findByText("놀거리 탐색은 준비 중이에요")).toBeTruthy();
     cleanup();
     const failing = fakeRepo(async () => page([], 0, { unavailable_reason: "source_unavailable" }));
     render(<LeisureExploreContent repo={failing.repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
-    expect(await screen.findByText("볼거리를 불러오지 못했어요")).toBeTruthy();
+    expect(await screen.findByText("놀거리를 불러오지 못했어요")).toBeTruthy();
   });
 });
 
@@ -191,11 +224,11 @@ describe("리뷰 반영(#193)", () => {
         : page([], 0, { unavailable_reason: "source_unavailable" }),
     );
     render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
-    expect(await screen.findByText("이 지역 볼거리 2곳")).toBeTruthy();
+    expect(await screen.findByText("이 지역 놀거리 2곳")).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
     });
-    expect(screen.getByText("이 지역 볼거리 2곳")).toBeTruthy();
+    expect(screen.getByText("이 지역 놀거리 2곳")).toBeTruthy();
     expect(screen.getByText("노래방0")).toBeTruthy();
     expect(screen.getByText("더 불러오지 못했어요. 다시 눌러 주세요")).toBeTruthy();
     expect(screen.getByRole("button", { name: "더 보기" })).toBeTruthy();
@@ -226,7 +259,7 @@ describe("리뷰 반영(#193)", () => {
       fireEvent.click(screen.getByRole("button", { name: "더 보기" }));
     });
     expect(screen.getByText("방탈출카페는 불러오지 못했어요")).toBeTruthy();
-    expect(screen.getByText("이 지역 볼거리 2곳 이상")).toBeTruthy();
+    expect(screen.getByText("이 지역 놀거리 2곳 이상")).toBeTruthy();
   });
 
   it("업종을 바꾸면 이전 요청이 끝나도 로딩이 꺼지지 않는다", async () => {
@@ -254,7 +287,7 @@ describe("리뷰 반영(#193)", () => {
       throw new ApiError("요청한 경로를 찾을 수 없습니다", "RESOURCE_NOT_FOUND");
     });
     render(<LeisureExploreContent repo={repo} bbox={BOX} mapBBox={BOX} onSearchHere={() => {}} />);
-    expect(await screen.findByText("볼거리 탐색은 준비 중이에요")).toBeTruthy();
+    expect(await screen.findByText("놀거리 탐색은 준비 중이에요")).toBeTruthy();
     expect(screen.queryByText("요청한 경로를 찾을 수 없습니다")).toBeNull();
   });
 
@@ -316,5 +349,14 @@ describe("재리뷰 반영(#193)", () => {
     expect(await screen.findByText("노래방2")).toBeTruthy();
     expect(screen.getByRole("button", { name: "더 보기" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "불러오는 중…" })).toBeNull();
+  });
+});
+
+
+describe("노래방 그림", () => {
+  it("노래방은 녹음 마이크가 아니라 손에 드는 노래방 마이크(mic-vocal)다", async () => {
+    const { ICONS } = await import("../src/components/ui");
+    const { MicVocal } = await import("lucide-react-native");
+    expect(ICONS.karaoke).toBe(MicVocal);
   });
 });

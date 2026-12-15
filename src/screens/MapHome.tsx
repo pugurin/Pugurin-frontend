@@ -23,6 +23,7 @@ import type {
   ComplexMarker,
   Filters,
   Hospital,
+  LeisurePlace,
   Redevelopment,
   RedevelopmentZone,
   Marker,
@@ -282,7 +283,7 @@ export function MapHome({
     | { kind: "redev"; redev: Redevelopment; meta?: Meta; at?: LatLng }
     | { kind: "redevZone"; zone: RedevelopmentZone; meta?: Meta; at?: LatLng }
     | { kind: "region"; marker: RegionMarker }
-    // 볼거리 탐색. bbox: 찾은 범위(연 순간의 지도 화면)
+    // 놀거리 탐색. bbox: 찾은 범위(연 순간의 지도 화면)
     | { kind: "leisure"; bbox: BBox }
     | {
         kind: "land";
@@ -302,6 +303,9 @@ export function MapHome({
   const [adClosed, setAdClosed] = useState({ map: false, sheet: false });
   // 시트 내용을 다 불러온 단지·경매("complex:id"). 불러오는 동안 광고가 내용보다 먼저 보이지 않게 한다
   const [sheetReady, setSheetReady] = useState<string | null>(null);
+  // 놀거리 목록을 보는 동안 지도에 올린 놀거리와, 지도·목록에서 고른 놀거리 id
+  const [leisurePlaces, setLeisurePlaces] = useState<LeisurePlace[]>([]);
+  const [leisurePick, setLeisurePick] = useState<string | null>(null);
   // 지도 광고창 실제 높이. 재기 전에는 AD_HEIGHT로 둔다
   const [adHeight, setAdHeight] = useState(AD_HEIGHT);
   // 전면 광고. 지도가 먼저 보이도록 잠깐 뒤에 띄운다
@@ -982,6 +986,12 @@ export function MapHome({
       if (pick) onPick?.(pick);
       return;
     }
+    if (e.type === "marker" && e.id.startsWith("leisure:")) {
+      // 놀거리 핀을 누르면 목록에서 그 카드를 고른다(카카오맵으로 나가지 않는다)
+      setLeisurePick(e.id.slice("leisure:".length));
+      if (!desktop) setStage("half");
+      return;
+    }
     if (e.type === "marker") {
       if (e.id.startsWith("auction:")) {
         pendingLand.current = null;
@@ -1195,12 +1205,13 @@ export function MapHome({
           (l) => l !== "other" || schoolList.some((x) => x.level === "other"),
         )
       : null;
-  // 볼거리 탐색: 지금 지도 화면 안을 찾는다. 너무 넓으면 확대하라고 알린다
+  // 놀거리 탐색: 지금 지도 화면 안을 찾는다. 너무 넓으면 확대하라고 알린다
   const exploreLeisure = () => {
     if (tooWide(camera.bbox)) {
-      notify("지도를 조금 더 확대하면 이 지역 볼거리를 찾아 드려요");
+      notify("지도를 조금 더 확대하면 이 지역 놀거리를 찾아 드려요");
       return;
     }
+    setLeisurePick(null);
     setSelected({ kind: "leisure", bbox: camera.bbox });
     setStage("half");
   };
@@ -1293,6 +1304,14 @@ export function MapHome({
           bbox={selected.bbox}
           mapBBox={camera.bbox}
           onSearchHere={exploreLeisure}
+          selectedId={leisurePick}
+          onItems={setLeisurePlaces}
+          onSelect={(p) => {
+            // 카드를 누르면 우리 지도에서 그 놀거리로 옮기고 핀을 고른다. 휴대폰은 시트를 내려 지도를 보인다
+            setLeisurePick(p.id);
+            move({ type: "move", lat: p.lat, lng: p.lng });
+            if (!desktop) setStage("peek");
+          }}
         />
       ) : selected.kind === "redev" ? (
         <RedevelopmentContent
@@ -1703,6 +1722,7 @@ export function MapHome({
             schools={mapSchools}
             hospitalAreas={areas}
             redevelopments={redevList}
+            leisure={selected?.kind === "leisure" ? leisurePlaces : undefined}
             redevelopmentZones={redevShapes}
             redevelopmentZoneSelected={selectedZone}
             selected={
@@ -1716,7 +1736,9 @@ export function MapHome({
                       ? `redev:${selected.redev.id}`
                       : selected?.kind === "redevZone"
                         ? `redevzone:${selected.zone.zone_id}`
-                        : null
+                        : selected?.kind === "leisure" && leisurePick
+                          ? `leisure:${leisurePick}`
+                          : null
             }
             unit={unit}
             selectionPoint={
@@ -1894,7 +1916,7 @@ export function MapHome({
               <View style={s.rule} />
               <RailBtn
                 icon="leisure"
-                label="볼거리"
+                label="놀거리"
                 active={selected?.kind === "leisure"}
                 onPress={() =>
                   selected?.kind === "leisure" ? close() : exploreLeisure()

@@ -7,6 +7,7 @@ import type { AgentPick } from "../api/agent";
 import type {
   Auction,
   BBox,
+  LeisurePlace,
   Marker,
   Property,
   Redevelopment,
@@ -41,6 +42,8 @@ export type MapProps = {
   schools?: School[];
   // 지도에 올릴 재개발 구역. 좌표 없는 구역은 그리지 않는다
   redevelopments?: Redevelopment[];
+  // 놀거리 목록을 보는 동안 지도에 올릴 놀거리. 누르면 { type: "marker", id: "leisure:<id>" }
+  leisure?: LeisurePlace[];
   property: Property;
   selected: string | null;
   selectionPoint?: SelectionPoint;

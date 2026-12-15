@@ -26,7 +26,10 @@ import {
 } from "../state/school";
 import type { MapProps } from "./types";
 import type { AgentPick } from "../api/agent";
+import type { LeisureKind, LeisurePlace } from "../api/types";
 import { C } from "../theme/tokens";
+import { LEISURE_WASH } from "../state/leisureExplore";
+import { LEISURE_GLYPH } from "./leisureGlyphs";
 
 export const MARKER_COLOR: Record<Property, string> = {
   apartment: "#3E64A0",
@@ -140,6 +143,9 @@ export type MarkerItem = {
   shape?: SchoolShape;
   // 재개발 구역 마커. 점선 테두리 흰 칸에 사업 유형·단계·구역명을 쓴다
   redev?: boolean;
+  // 놀거리 마커의 업종. 업종 그림(glyph, SVG 안쪽) 배지와 가게 이름으로 그린다
+  leisure?: LeisureKind;
+  glyph?: string;
 };
 
 export function markerItems(
@@ -314,4 +320,28 @@ export function pickItems(picks: AgentPick[]): MarkerItem[] {
     pick: true,
     badge: String(p.n),
   }));
+}
+
+// 놀거리 마커. 놀거리 목록을 보는 동안만 올린다.
+// 목록 순서(가까운 순)대로 AI 추천 다음, 실거래 마커보다 먼저 자리를 잡는다. 겹치면 이름 없이 업종 그림만 남는다
+export function leisureItems(
+  places: LeisurePlace[],
+  selected: string | null,
+): MarkerItem[] {
+  return places.map((p, k) => {
+    const id = `leisure:${p.id}`;
+    return {
+      id,
+      lat: p.lat,
+      lng: p.lng,
+      region: false,
+      title: "",
+      amount: p.name,
+      sub: "",
+      color: LEISURE_WASH[p.kind],
+      rank: id === selected ? 0 : 0.5 + (k + 1) / (places.length + 1) / 10,
+      leisure: p.kind,
+      glyph: LEISURE_GLYPH[p.kind],
+    };
+  });
 }

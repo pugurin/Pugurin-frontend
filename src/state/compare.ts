@@ -143,7 +143,7 @@ export type LeisureView = {
   kinds: { kind: LeisureKind; label: string; count: number | null; value: string }[];
 };
 
-// 볼거리 응답을 화면에 보일 모양으로 바꾼다. 아예 못 받았으면 null
+// 놀거리 응답을 화면에 보일 모양으로 바꾼다. 아예 못 받았으면 null
 export function leisureView(l: Leisure): LeisureView | null {
   if (l.unavailable_reason) return null;
   const capped = new Set(l.capped);
@@ -320,7 +320,7 @@ export function compareCards(
     },
     {
       key: "leisure",
-      title: "인근 볼거리",
+      title: "인근 놀거리",
       note: "1km 안 개수 · 카카오",
       pending: allPending(data.map((d) => d.leisure))
         ? "놀거리 정보는 준비 중이에요"

@@ -172,13 +172,13 @@ describe("비교 카드", () => {
     });
   });
 
-  it("교통·볼거리 API가 없으면 카드 전체를 준비 중으로 둔다", () => {
+  it("교통·놀거리 API가 없으면 카드 전체를 준비 중으로 둔다", () => {
     const cards = compareCards(data([{}, {}]), "평");
     expect(card(cards, "transit").pending).toMatch(/준비 중/);
     expect(card(cards, "leisure").pending).toMatch(/준비 중/);
   });
 
-  it("볼거리: 45개를 넘은 업종은 +, 못 받은 업종은 ?, 합계는 '이상'", () => {
+  it("놀거리: 45개를 넘은 업종은 +, 못 받은 업종은 ?, 합계는 '이상'", () => {
     const leisure = (over: Partial<Leisure>): Load<Leisure> => ({
       state: "ok",
       data: {
@@ -391,7 +391,7 @@ describe("관심 목록 → 비교 화면", () => {
     // 고른 단지만 불렀고, 고르지 않은 단지1의 통계는 부르지 않았다
     expect(urls.some((u) => u.includes("/complexes/c1/stats"))).toBe(false);
     expect(urls.some((u) => u.includes("/complexes/c2/stats"))).toBe(true);
-    // 볼거리도 스위치 없이 서버에서 받아 온다
+    // 놀거리도 스위치 없이 서버에서 받아 온다
     expect(urls.some((u) => u.includes("/complexes/c2/leisure"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "뒤로 가기" }));
     expect(screen.getByText("비교할 단지 고르기")).toBeTruthy();

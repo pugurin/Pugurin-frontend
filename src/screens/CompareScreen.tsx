@@ -294,7 +294,7 @@ function LineRow({ i, l, first }: { i: number; l: CardLine; first: boolean }) {
   );
 }
 
-// 볼거리: 단지마다 큰 카드 한 장. 옆으로 넘기거나 아래 버튼으로 바꾼다(비교 시안 C)
+// 놀거리: 단지마다 큰 카드 한 장. 옆으로 넘기거나 아래 버튼으로 바꾼다(비교 시안 C)
 function LeisureDeck({
   names,
   loads,
@@ -370,7 +370,7 @@ function LeisureDeck({
               <>
                 <View>
                   <T size={12} color={C.muted}>
-                    {radiusLabel(v.radius_m)} 안 볼거리
+                    {radiusLabel(v.radius_m)} 안 놀거리
                   </T>
                   <T size={24} bold>
                     {v.totalLabel}
